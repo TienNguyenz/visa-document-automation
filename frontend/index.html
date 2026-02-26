@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visa Explanation Letter</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+      </header>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="booking">Booking</button>
+        <button class="tab-btn" data-tab="itinerary">Lịch trình</button>
+        <button class="tab-btn" data-tab="letter">Thư giải trình</button>
+        <button class="tab-btn" data-tab="outputs">Kết quả</button>
+      </div>
+
+      <!-- NEW: AI Booking Section -->
+      <div id="bookingSection" class="section">
+        <section class="card">
+          <h2>🤖 AI Tạo Booking (Khách sạn + Máy bay)</h2>
+          <div class="hint">
+            AI tự đọc hồ sơ từ thư mục input → trích xuất thông tin chuyến đi → chọn khách sạn & chuyến bay THẬT cho mọi quốc gia.
+          </div>
+        </section>
+
+        <!-- Step 1: Extract Trip Info -->
+        <section class="card">
+          <h2>📋 Bước 1: Trích xuất thông tin chuyến đi</h2>
+          <div class="row">
+            <button id="extractTripBtn">Trích xuất từ input</button>
+            <button id="saveTripInfoBtn">💾 Lưu thông tin đã chỉnh</button>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="tripGuestNames">Hành khách (mỗi dòng 1 người)</label>
+              <textarea id="tripGuestNames" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="tripDestinationCountry">Nước đến du lịch</label>
+              <input id="tripDestinationCountry" type="text" />
+            </div>
+            <div>
+              <label for="tripTravelPurpose">Mục đích chuyến đi</label>
+              <input id="tripTravelPurpose" type="text" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="tripCitiesPlan">Thành phố du lịch & số đêm (mỗi dòng 1 mục)</label>
+              <textarea id="tripCitiesPlan" rows="4"></textarea>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="tripTravelStartDate">Ngày đi (YYYY-MM-DD)</label>
+              <input id="tripTravelStartDate" type="text" />
+            </div>
+            <div>
+              <label for="tripTravelEndDate">Ngày về (YYYY-MM-DD)</label>
+              <input id="tripTravelEndDate" type="text" />
+            </div>
+            <div>
+              <label for="tripNumNights">Tổng số đêm</label>
+              <input id="tripNumNights" type="number" min="0" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="tripOriginCity">Điểm xuất phát (city/country)</label>
+              <input id="tripOriginCity" type="text" />
+            </div>
+            <div>
+              <label for="tripOriginAirport">Sân bay xuất phát (IATA)</label>
+              <input id="tripOriginAirport" type="text" />
+            </div>
+            <div>
+              <label for="tripReturnPoint">Điểm quay về (city/country)</label>
+              <input id="tripReturnPoint" type="text" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="tripDestinationAirportHint">Sân bay gợi ý điểm đến</label>
+              <input id="tripDestinationAirportHint" type="text" />
+            </div>
+            <div>
+              <label for="tripReturnAirportHint">Sân bay gợi ý điểm về</label>
+              <input id="tripReturnAirportHint" type="text" />
+            </div>
+            <div>
+              <label for="tripTravelerProfile">Traveler profile (optional)</label>
+              <input id="tripTravelerProfile" type="text" />
+            </div>
+          </div>
+          <div id="tripInfoPanel" class="hint" style="white-space:pre-wrap; margin-top:8px;">Chưa trích xuất.</div>
+        </section>
+
+        <!-- Step 2: AI Generate Booking -->
+        <section class="card">
+          <h2>✈️ Bước 2: AI Tạo Booking</h2>
+          <div class="row">
+            <div>
+              <label for="bookingOutputAI">Thư mục output</label>
+              <input id="bookingOutputAI" type="text" value="output" />
+            </div>
+            <button id="runAIBookingBtn">🤖 AI Tạo Booking</button>
+          </div>
+          <div id="aiBookingStatus" class="step-progress" style="margin-top:8px;">Chưa chạy.</div>
+        </section>
+
+        <!-- AI Reasoning -->
+        <section class="card" id="aiReasoningSection" style="display:none;">
+          <details class="collapsible" open>
+            <summary>💡 Lý do AI chọn</summary>
+            <pre id="aiReasoning" class="summary" style="white-space:pre-wrap;"></pre>
+          </details>
+        </section>
+
+        <!-- Hotel Results -->
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Kết quả Booking Khách sạn</h2>
+            <div class="export-btn-group">
+              <button id="exportHotelPdfBtn" class="export-pdf-btn" style="display:none;">📄 Xuất PDF</button>
+              <button id="exportAllHotelPdfBtn" class="export-pdf-btn export-all" style="display:none;">📄 Xuất tất cả PDF</button>
+            </div>
+          </div>
+          <div id="hotelBookingTabs" class="booking-tabs"></div>
+          <iframe id="hotelBookingResult" class="booking-frame" title="Hotel Booking Preview"></iframe>
+        </section>
+
+        <!-- Flight Results -->
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Kết quả Booking Máy bay</h2>
+            <button id="exportFlightPdfBtn" class="export-pdf-btn" style="display:none;">📄 Xuất PDF</button>
+          </div>
+          <iframe id="flightBookingResult" class="booking-frame" title="Flight Booking Preview"></iframe>
+        </section>
+
+        <!-- Manual Override (collapsible) -->
+        <section class="card">
+          <details class="collapsible">
+            <summary>⚙️ Chỉnh sửa thủ công (tạo booking bằng database)</summary>
+            <div class="row" style="margin-top:12px;">
+              <div>
+                <label for="guestName">Tên khách (theo hộ chiếu)</label>
+                <input type="text" id="guestName" value="" />
+              </div>
+              <div>
+                <label for="startDate">Ngày khởi hành</label>
+                <input type="date" id="startDate" />
+              </div>
+            </div>
+            <div class="row">
+              <div>
+                <label for="destination">Điểm đến</label>
+                <input type="text" id="destination" list="destinationList" value="Australia" />
+                <datalist id="destinationList"></datalist>
+              </div>
+              <div>
+                <label for="numDays">Số ngày</label>
+                <input id="numDays" type="number" value="10" min="1" max="30" />
+              </div>
+              <div>
+                <label for="originAirport">Sân bay đi</label>
+                <select id="originAirport">
+                  <option value="HAN">Hà Nội (HAN)</option>
+                  <option value="SGN">TP.HCM (SGN)</option>
+                </select>
+              </div>
+              <div>
+                <label for="bookingOutput">Thư mục output</label>
+                <input id="bookingOutput" type="text" value="output" />
+              </div>
+              <button id="runBookingBtn">Tạo Booking (thủ công)</button>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <div id="itinerarySection" class="section hidden">
+        <section class="card">
+          <h2>Thông tin đầu vào lịch trình</h2>
+          <pre id="summaryItinerary" class="summary">Chưa có dữ liệu.</pre>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label for="itParticipants">Participant(s)</label>
+              <textarea id="itParticipants" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label for="itTravelStartDate">Travel period - from</label>
+              <input id="itTravelStartDate" type="text" />
+            </div>
+            <div>
+              <label for="itTravelEndDate">Travel period - to</label>
+              <input id="itTravelEndDate" type="text" />
+            </div>
+            <div>
+              <label for="itTravelPurpose">Purpose of travel</label>
+              <input id="itTravelPurpose" type="text" />
+            </div>
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <button id="saveItineraryContextBtn">Lưu thông tin lịch trình</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="row">
+            <div>
+              <label for="flightFile">File vé máy bay</label>
+              <select id="flightFile"></select>
+            </div>
+            <div>
+              <label for="hotelFile">File booking khách sạn</label>
+              <select id="hotelFile"></select>
+            </div>
+            <div>
+              <label for="itineraryOutput">File output</label>
+              <input id="itineraryOutput" type="text" value="output/itinerary.html" />
+            </div>
+            <button id="runItineraryBtn">Tạo lịch trình</button>
+          </div>
+          <div class="hint">
+            Lịch trình được tạo từ file vé máy bay + booking khách sạn + thông tin bạn đã nhập ở trên.
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Kết quả lịch trình</h2>
+            <button id="exportItineraryPdfBtn" class="export-pdf-btn">📄 Xuất PDF</button>
+          </div>
+          <iframe id="itineraryResult" class="itinerary-frame" title="Itinerary Preview"></iframe>
+        </section>
+      </div>
+
+      <div id="letterSection" class="section hidden">
+        <section class="card">
+          <details class="collapsible" open>
+            <summary>Thư mục input</summary>
+            <div class="row">
+              <div>
+                <label for="inputDir">Đường dẫn</label>
+                <input id="inputDir" type="text" value="input" />
+              </div>
+              <button id="refreshBtn">Tải danh sách file</button>
+            </div>
+
+            <div id="fileList" class="file-list empty">
+              Chưa có dữ liệu. Bấm "Tải danh sách file".
+            </div>
+          </details>
+        </section>
+
+        <section class="card">
+          <div class="row">
+            <div>
+              <label for="outputPath">File output</label>
+              <input id="outputPath" type="text" value="output/letter.txt" />
+            </div>
+            <button id="loadStepsBtn">Tải trạng thái</button>
+            <button id="runAllBtn">Chạy tất cả</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Các bước xử lý</h2>
+          <div id="stepsList" class="steps-list">Chưa tải trạng thái.</div>
+        </section>
+
+        <section class="card">
+          <h2>Tổng hợp thông tin</h2>
+          <pre id="summary" class="summary">Chưa có dữ liệu.</pre>
+        </section>
+
+        <section class="card">
+          <h2>Rủi ro (điểm cần giải trình)</h2>
+          <pre id="riskReport" class="summary">Chưa có dữ liệu.</pre>
+        </section>
+
+        <section class="card">
+          <h2>Kết quả thư giải trình</h2>
+          <pre id="result" class="result">Chưa chạy.</pre>
+        </section>
+
+      </div>
+
+      <div id="outputsSection" class="section hidden">
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Tổng hợp kết quả</h2>
+            <button id="exportCombinedAllPdfBtn" class="export-pdf-btn export-all">📄 Xuất 1 PDF tổng</button>
+          </div>
+          <div class="hint">
+            Thứ tự khi xuất PDF tổng: Lịch trình -> Booking máy bay -> Booking khách sạn.
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Kết quả lịch trình</h2>
+            <button id="exportCombinedItineraryPdfBtn" class="export-pdf-btn">📄 Xuất PDF</button>
+          </div>
+          <iframe id="combinedItineraryResult" class="itinerary-frame" title="Combined Itinerary Preview"></iframe>
+        </section>
+
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Kết quả booking máy bay</h2>
+            <button id="exportCombinedFlightPdfBtn" class="export-pdf-btn">📄 Xuất PDF</button>
+          </div>
+          <iframe id="combinedFlightBookingResult" class="booking-frame" title="Combined Flight Preview"></iframe>
+        </section>
+
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Kết quả booking khách sạn</h2>
+            <button id="exportCombinedHotelPdfBtn" class="export-pdf-btn">📄 Xuất PDF</button>
+          </div>
+          <iframe id="combinedHotelBookingResult" class="booking-frame" title="Combined Hotel Preview"></iframe>
+        </section>
+      </div>
+
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
+
