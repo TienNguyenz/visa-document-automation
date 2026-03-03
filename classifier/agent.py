@@ -10,8 +10,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pypdf import PdfReader, PdfWriter
 
-from agents import extract_text_with_openai
-from prompts import SYSTEM_BASE
+from core.agents import extract_text_with_openai
+from core.prompts import SYSTEM_BASE
 
 
 def _sanitize_name(value: str, fallback: str) -> str:
@@ -207,6 +207,7 @@ def classify_files_in_folder(
     input_dir: str,
     output_dir: str,
     model: str = "gpt-5-mini",
+    max_workers: int = 3,
 ) -> Dict[str, Any]:
     if not os.path.isdir(input_dir):
         raise FileNotFoundError(f"Folder not found: {input_dir}")
@@ -223,7 +224,10 @@ def classify_files_in_folder(
     split_logs: List[Dict[str, Any]] = []
     person_counts: Dict[str, int] = {}
 
-    for src_path in files:
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def _process_single_file(src_path: str) -> Optional[Dict[str, Any]]:
+        """Process a single file: returns result dict or None."""
         filename = os.path.basename(src_path)
         ext = os.path.splitext(filename)[1].lower()
 
@@ -231,30 +235,16 @@ def classify_files_in_folder(
             try:
                 page_texts = _extract_pdf_pages_text(src_path)
             except Exception:
-                skipped.append(filename)
-                continue
+                return {"type": "skipped", "filename": filename}
             docs = _detect_pdf_documents(llm, filename, page_texts)
             if len(docs) >= 2:
                 split_results = _split_and_copy_pdf(src_path, output_dir, docs)
                 if split_results:
-                    split_logs.append(
-                        {
-                            "source_file": filename,
-                            "detected_documents": len(split_results),
-                            "outputs": split_results,
-                        }
-                    )
-                    for item in split_results:
-                        person_counts[item["person_name"]] = person_counts.get(item["person_name"], 0) + 1
-                        copied.append(
-                            {
-                                "source": filename,
-                                "person_name": item["person_name"],
-                                "doc_type_en": item["doc_type_en"],
-                                "to": item["to"],
-                            }
-                        )
-                    continue
+                    return {
+                        "type": "split",
+                        "filename": filename,
+                        "split_results": split_results,
+                    }
 
         try:
             text = extract_text_with_openai(llm, src_path)
@@ -262,8 +252,7 @@ def classify_files_in_folder(
             text = ""
         identified = _identify_document(llm, filename, text)
         if not identified:
-            skipped.append(filename)
-            continue
+            return {"type": "skipped", "filename": filename}
         try:
             out_path = _copy_to_output(
                 src_path,
@@ -272,18 +261,58 @@ def classify_files_in_folder(
                 identified["doc_type_en"],
             )
         except Exception:
-            skipped.append(filename)
-            continue
+            return {"type": "skipped", "filename": filename}
 
-        person_counts[identified["person_name"]] = person_counts.get(identified["person_name"], 0) + 1
-        copied.append(
-            {
-                "source": filename,
-                "person_name": identified["person_name"],
-                "doc_type_en": identified["doc_type_en"],
-                "to": os.path.relpath(out_path, output_dir).replace("\\", "/"),
-            }
-        )
+        return {
+            "type": "copied",
+            "filename": filename,
+            "person_name": identified["person_name"],
+            "doc_type_en": identified["doc_type_en"],
+            "to": os.path.relpath(out_path, output_dir).replace("\\", "/"),
+        }
+
+    # Process files in parallel using ThreadPoolExecutor
+    future_to_src = {}
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        for src_path in files:
+            future = executor.submit(_process_single_file, src_path)
+            future_to_src[future] = src_path
+
+        for future in as_completed(future_to_src):
+            result = future.result()
+            if result is None:
+                continue
+            if result["type"] == "skipped":
+                skipped.append(result["filename"])
+            elif result["type"] == "split":
+                sr = result["split_results"]
+                split_logs.append(
+                    {
+                        "source_file": result["filename"],
+                        "detected_documents": len(sr),
+                        "outputs": sr,
+                    }
+                )
+                for item in sr:
+                    person_counts[item["person_name"]] = person_counts.get(item["person_name"], 0) + 1
+                    copied.append(
+                        {
+                            "source": result["filename"],
+                            "person_name": item["person_name"],
+                            "doc_type_en": item["doc_type_en"],
+                            "to": item["to"],
+                        }
+                    )
+            elif result["type"] == "copied":
+                person_counts[result["person_name"]] = person_counts.get(result["person_name"], 0) + 1
+                copied.append(
+                    {
+                        "source": result["filename"],
+                        "person_name": result["person_name"],
+                        "doc_type_en": result["doc_type_en"],
+                        "to": result["to"],
+                    }
+                )
 
     return {
         "input_dir": input_dir,
