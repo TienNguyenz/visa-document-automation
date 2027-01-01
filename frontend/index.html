@@ -1,0 +1,1148 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visa Explanation Letter</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div id="projectBar" style="display:flex;align-items:center;gap:10px;padding:10px 0;margin-bottom:10px;flex-wrap:wrap;">
+          <label style="font-weight:600;white-space:nowrap;">📁 Hồ sơ:</label>
+          <select id="projectSelect" style="flex:1;min-width:200px;padding:6px 10px;border:1px solid #ccc;border-radius:6px;font-size:14px;">
+            <option value="">-- Chọn hồ sơ --</option>
+          </select>
+          <button id="btnCreateProject" class="btn btn-sm" style="white-space:nowrap; background:#16a34a; color:white; border:none;" title="Tạo hồ sơ mới">➕ Tạo thêm hồ sơ</button>
+          <a id="btnDs160Autofill" class="btn btn-sm" href="/ds160/" style="white-space:nowrap; background:#0f766e; color:white; border:none; text-decoration:none;" title="Mở công cụ Autofill DS-160">🧾 Autofill DS-160</a>
+          <a id="btnCanadaForms" class="btn btn-sm" href="/canada/" style="white-space:nowrap; background:#e03c31; color:white; border:none; text-decoration:none;" title="Mở công cụ điền form Canada IMM5645E">🇨🇦 Canada Forms</a>
+          <a id="btnAustraliaForms" class="btn btn-sm" href="/australia/" style="white-space:nowrap; background:#f59e0b; color:#000; border:none; text-decoration:none; font-weight:600;" title="Mở công cụ điền Form 54 Australia">🇦🇺 Australia</a>
+          <button id="btnNewProject" class="btn btn-sm" style="white-space:nowrap;" title="Xóa dữ liệu hồ sơ hiện tại để làm người mới">🔄 Làm mới (người mới)</button>
+          <button id="btnRenameProject" class="btn btn-sm btn-outline" style="white-space:nowrap;display:none;" title="Đổi tên hồ sơ">✏️</button>
+          <button id="btnDeleteProject" class="btn btn-sm btn-outline btn-danger" style="white-space:nowrap;display:none;" title="Xóa hồ sơ">🗑️</button>
+        </div>
+      </header>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="precheck"> Xử lý hồ sơ</button>
+        <button class="tab-btn" data-tab="aisplitter"> Tách PDF (AI)</button>
+        <button class="tab-btn" data-tab="pdf"> Tách/Nối PDF</button>
+        <button class="tab-btn" data-tab="booking"> Chuyến bay & Khách sạn</button>
+        <button class="tab-btn" data-tab="itinerary"> Lịch trình</button>
+        <button class="tab-btn" data-tab="letter"> Thư giải trình</button>
+        <button class="tab-btn" data-tab="outputs"> Kết quả</button>
+        <button class="tab-btn" data-tab="translate"> Dịch thuật</button>
+        <button class="tab-btn" data-tab="editpdf"> Sửa PDF</button>
+        <button class="tab-btn" data-tab="compress"> Nén</button>
+      </div>
+
+      <!-- ⓪ Xử lý hồ sơ Section -->
+      <div id="precheckSection" class="section">
+        <section class="card">
+          <h2>📂 Xử lý hồ sơ</h2>
+          <div class="hint">
+            AI quét tất cả file trong thư mục <code>input/</code> → phân loại loại giấy tờ → đổi tên theo chuẩn <code>[TÊN_NGƯỜI]_[LOẠI_GIẤY_TỜ].ext</code> → phát hiện file ghép nhiều giấy tờ.
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label for="precheckInputDir">Thư mục cần xử lý</label>
+              <input id="precheckInputDir" type="text" value="input" />
+            </div>
+            <button id="precheckScanBtn">🔍 Quét & Phân loại</button>
+          </div>
+          <div id="precheckProgress" style="margin-top: 10px; display:none;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div class="spinner" style="width:20px;height:20px;border:3px solid #e5e7eb;border-top:3px solid #4f46e5;border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+              <span id="precheckStatusText">Đang quét & phân loại file...</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="precheckResultsCard" style="display:none;">
+          <h2>📋 Kết quả phân loại</h2>
+          <div id="precheckSummary" style="margin-bottom:12px; padding:10px; background:#f0fdf4; border-radius:8px; font-weight:600;"></div>
+          <div id="precheckResults" style="max-height:600px; overflow-y:auto;"></div>
+          <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="applyRenameBtn" style="background:#16a34a;color:#fff;padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;display:none;">✅ Áp dụng đổi tên tất cả</button>
+            <button id="sendMultiToSplitterBtn" style="background:#dc2626;color:#fff;padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:14px;display:none;">⚠️ Gửi file ghép → Tab ① Tách PDF (AI)</button>
+            <button id="pushToDriveBtn" style="background:#4f46e5;color:#fff;padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;display:none;" title="Upload file đã xử lý lên lại Google Drive folder gốc">📤 Gửi lên Drive</button>
+          </div>
+          <div id="renameProgress" style="margin-top:10px; display:none;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div class="spinner" style="width:20px;height:20px;border:3px solid #e5e7eb;border-top:3px solid #4f46e5;border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+              <span id="renameStatusText">Đang đổi tên file...</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Flight & Hotel Search Section -->
+      <div id="bookingSection" class="section">
+
+        <!-- STYLES FOR CITY WIZARD -->
+        <style>
+          dialog#cityWizardModal { padding: 0; border: none; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); max-width: 500px; width: 90%; }
+          dialog#cityWizardModal::backdrop { background: rgba(0,0,0,0.5); }
+          .modal-header { background: #f8fafc; padding: 16px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; border-radius: 8px 8px 0 0; }
+          .modal-header h3 { margin: 0; font-size: 1.2em; color: #1e293b; }
+          .modal-close { background: none; border: none; font-size: 1.5em; cursor: pointer; color: #94a3b8; }
+          .modal-body { padding: 16px; max-height: 400px; overflow-y: auto; }
+          .modal-footer { padding: 16px; border-top: 1px solid #e2e8f0; background: #fff; text-align: right; border-radius: 0 0 8px 8px; }
+          .city-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+          .city-row input[type="text"] { flex: 1; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px; }
+          .city-row input[type="number"] { width: 80px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px; text-align:center; }
+          .city-row button { background: #ef4444; color: white; border: none; border-radius: 4px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        </style>
+
+        <!-- CITY WIZARD MODAL -->
+        <dialog id="cityWizardModal">
+          <div class="modal-header">
+            <h3 id="cityWizardTitle">🪄 Gợi ý Thành Phố</h3>
+            <button class="modal-close" onclick="document.getElementById('cityWizardModal').close()">&times;</button>
+          </div>
+          <div class="modal-body">
+            <p style="font-size: 0.9em; color: #64748b; margin-top: 0;">Hãy điền số đêm cho các thành phố bạn dự định đến. Các thành phố để trống (0 đêm) sẽ tự động bị bỏ qua.</p>
+            <div id="cityWizardList"></div>
+            <button type="button" id="btnAddCustomCity" style="background:#e2e8f0; color:#475569; border:none; border-radius:4px; padding:6px 12px; font-size:0.9em; cursor:pointer; margin-top:10px; width:100%;">+ Thêm thành phố khác</button>
+          </div>
+          <div class="modal-footer">
+            <button type="button" onclick="document.getElementById('cityWizardModal').close()" style="background:#f1f5f9; color:#475569; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; margin-right:8px;">Hủy</button>
+            <button type="button" id="btnCityWizardConfirm" style="background:#2563eb; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:600;">✅ Vận dụng vào Form</button>
+          </div>
+        </dialog>
+        <section class="card">
+          <h2>🔍 Tìm chuyến bay & khách sạn</h2>
+          <div class="hint">
+            Tìm kết quả thật từ Google Flights / Google Hotels (SerpAPI) rồi lưu lựa chọn để viết lịch trình. Hệ thống không đặt chỗ.
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>🧭 Chọn trang</h2>
+          <div class="row">
+            <button id="bookingModeFlightBtn" style="background:#2563eb;">✈️ Chuyến bay</button>
+            <button id="bookingModeHotelBtn" style="background:#64748b;">🏨 Khách sạn</button>
+          </div>
+        </section>
+
+        <div id="bookingHotelPage">
+
+        <!-- Phần Trích Xuất Được Trả Về Tab Khách Sạn từ Tab Máy bay (vẫn liên kết logic) -->
+        <section class="card">
+          <h2>📋 Bước 1: Trùy chỉnh thông tin trích xuất (Chỉnh sửa Form)</h2>
+          <p class="hint">Thông tin này được AI tự động trích xuất. Tùy chỉnh Khách sạn/Thành phố ở đây trước khi <b>Lưu thông tin</b> bên Máy bay.</p>
+          <div class="row" style="margin-top:10px;">
+            <div style="flex: 1">
+              <label for="tripGuestNames">Hành khách (mỗi dòng 1 người — thêm <code>[child]</code> sau tên nếu là trẻ em)</label>
+              <textarea id="tripGuestNames" rows="4" placeholder="VD:&#10;NGUYEN VAN A&#10;TRAN THI B"></textarea>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div style="flex: 1">
+              <label for="tripDestinationCountry">Nước đến du lịch</label>
+              <div style="display:flex; gap:8px;">
+                <input id="tripDestinationCountry" type="text" list="countryList" style="flex:1;" />
+                <button type="button" id="btnOpenCityWizard" style="background:#0ea5e9; color:#fff; border:none; border-radius:4px; padding:0 12px; font-weight:bold; cursor:pointer;" title="Mở bảng tính số lượng đêm cho từng điểm đến">🪄 Chọn Thành Phố</button>
+              </div>
+              <datalist id="countryList">
+                <option value="France">Pháp</option>
+                <option value="Canada">Canada</option>
+                <option value="Australia">Úc</option>
+                <option value="United Kingdom">Anh</option>
+                <option value="USA">Mỹ</option>
+                <option value="Germany">Đức</option>
+                <option value="Italy">Ý</option>
+                <option value="Japan">Nhật Bản</option>
+                <option value="South Korea">Hàn Quốc</option>
+                <option value="China">Trung Quốc</option>
+                <option value="Spain">Tây Ban Nha</option>
+                <option value="New Zealand">New Zealand</option>
+              </datalist>
+            </div>
+            <div style="flex: 1">
+              <label for="tripTravelPurpose">Mục đích chuyến đi</label>
+              <input id="tripTravelPurpose" type="text" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div style="width:100%;">
+              <details>
+                <summary style="cursor:pointer; color:#6b7280; font-size:0.9em; margin-bottom:4px;">Thành phố du lịch & số đêm (Đã tích hợp dữ liệu đêm và đến từ form Wizard)</summary>
+                <textarea id="tripCitiesPlan" rows="4"></textarea>
+              </details>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="tripTravelStartDate">Ngày đi (YYYY-MM-DD)</label>
+              <input id="tripTravelStartDate" type="date" />
+            </div>
+            <div>
+              <label for="tripTravelEndDate">Ngày về (YYYY-MM-DD)</label>
+              <input id="tripTravelEndDate" type="date" />
+            </div>
+            <div>
+              <label for="tripNumNights">Tổng số đêm</label>
+              <input id="tripNumNights" type="number" min="0" placeholder="Tự tính..." readonly style="background:#f1f5f9; color:#475569;" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div style="flex: 1">
+              <label for="tripAdditionalInfo">Thông tin bổ sung</label>
+              <textarea id="tripAdditionalInfo" rows="2" placeholder="VD: Ưu tiên khách sạn khu trung tâm..."></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 2: Real Hotel Search (SerpAPI Google Hotels) -->
+        <section class="card" id="serpHotelSearchSection">
+          <h2>🔍 Tìm khách sạn thật (Google Hotels)</h2>
+          <div class="hint">
+            Tự động lấy thông tin từ Bước 1 (thành phố, số đêm, ngày đi). Tìm khách sạn thật từ Google → chọn → lưu lựa chọn.
+          </div>
+
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="serpHotelAdults">Người lớn</label>
+              <input id="serpHotelAdults" type="number" value="2" min="1" max="9" />
+            </div>
+            <div>
+              <label for="serpHotelChildren">Trẻ em</label>
+              <input id="serpHotelChildren" type="number" value="0" min="0" max="9" />
+            </div>
+            <div>
+              <label for="serpHotelCurrency">Tiền tệ</label>
+              <input id="serpHotelCurrency" type="text" value="USD" />
+            </div>
+            <button id="serpHotelSearchBtn" style="background:#4f46e5;">🔍 Tìm khách sạn</button>
+          </div>
+
+          <div id="serpHotelSearchStatus" style="margin-top:8px;"></div>
+
+          <!-- Results for each city -->
+          <div id="serpHotelResults" style="margin-top:12px;"></div>
+
+          <!-- Save button (shown after selecting hotels) -->
+          <div id="serpHotelSaveArea" style="display:none; margin-top:16px; border-top:2px solid #e2e8f0; padding-top:16px;">
+            <button id="serpHotelSaveBtn" style="background:#16a34a;">💾 Lưu khách sạn đã chọn</button>
+            <div id="serpHotelSaveStatus" style="margin-top:8px;"></div>
+          </div>
+        </section>
+
+        </div>
+
+        <div id="bookingFlightPage" class="hidden">
+
+
+
+        <!-- MANG TỪ BÊN HOTEL SANG -->
+        <section class="card">
+          <h2 style="display:flex; align-items:center; gap:8px;">
+            📂 File sẽ dùng để trích xuất
+            <span id="filteredFilesStatus" style="color:#6b7280; font-size:0.7em; font-weight:normal;"></span>
+          </h2>
+          <div id="filteredFilesTable"></div>
+        </section>
+
+        <!-- Step 1: Extract Trip Info -->
+        <section class="card">
+          <h2>📋 Bước 1: Trích xuất và Lưu trữ</h2>
+          <div class="row">
+            <button id="extractTripBtn" style="background:#0ea5e9;">🪄 Trích xuất thông tin</button>
+            <button id="saveTripInfoBtn" style="background:#16a34a;">💾 Lưu thông tin chuyến đi</button>
+          </div>
+          <div id="tripInfoPanel" class="hint" style="white-space:pre-wrap; margin-top:8px;">Chưa lưu thông tin.</div>
+        </section>
+        <!-- HẾT PHẦN MANG TỪ KHÁCH SẠN SANG -->
+
+        <!-- SerpAPI Flight Search -->
+        <section class="card" id="serpFlightSearchSection">
+          <div class="card-header-row">
+            <h2>🔍 Tìm chuyến bay (Google Flights)</h2>
+            <button id="refreshFlightDataBtn" class="btn btn-sm btn-outline" title="Tải lại thông tin hành khách từ dữ liệu đã lưu" onclick="loadLatestTripInfo().then(() => { prefillSerpPassengerInfo(); this.textContent='✅ Đã cập nhật'; setTimeout(() => this.textContent='🔄 Refresh', 1500); })">🔄 Refresh</button>
+          </div>
+          <div class="hint">
+            Thông tin hành khách được tự động lấy từ phần trích xuất. Tìm chuyến bay → chọn → lưu lựa chọn.
+          </div>
+
+          <div class="row" style="margin-top:8px;">
+            <div style="flex:1;">
+              <label for="serpPassengerNames">Danh sách hành khách (mỗi dòng 1 người)</label>
+              <textarea id="serpPassengerNames" rows="3" placeholder="NGUYEN VAN A&#10;TRAN THI B"></textarea>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid #e2e8f0; margin-top:14px; padding-top:14px;">
+          <div class="row">
+            <div>
+              <label for="serpFlightType">Loại chuyến bay</label>
+              <select id="serpFlightType">
+                <option value="2">Một chiều (One way)</option>
+                <option value="1">Khứ hồi (Round trip)</option>
+                <option value="3">Nhiều chặng (Multi-city)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Standard params (One way / Round trip) -->
+          <div id="serpStandardParams">
+            <div class="row" style="margin-top:10px;">
+              <div>
+                <label for="serpDepartureId">Sân bay đi (IATA)</label>
+                <input id="serpDepartureId" type="text" placeholder="VD: HAN" />
+              </div>
+              <div>
+                <label for="serpArrivalId">Sân bay đến (IATA)</label>
+                <input id="serpArrivalId" type="text" placeholder="VD: SYD" />
+              </div>
+              <div>
+                <label for="serpOutboundDate">Ngày đi</label>
+                <input id="serpOutboundDate" type="date" />
+              </div>
+              <div id="serpReturnDateDiv" style="display:none;">
+                <label for="serpReturnDate">Ngày về</label>
+                <input id="serpReturnDate" type="date" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Multi-city params -->
+          <div id="serpMultiCityParams" style="display:none; margin-top:10px;">
+            <div id="serpMultiCityLegs"></div>
+            <button id="serpAddLegBtn" type="button" style="margin-top:8px; padding:6px 14px; font-size:13px; background:#1E3A8A; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">+ Thêm chặng</button>
+          </div>
+
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="serpAdults">Người lớn</label>
+              <input id="serpAdults" type="number" value="1" min="1" max="9" />
+            </div>
+            <div>
+              <label for="serpChildren">Trẻ em</label>
+              <input id="serpChildren" type="number" value="0" min="0" max="9" />
+            </div>
+            <div>
+              <label for="serpCurrency">Tiền tệ</label>
+              <input id="serpCurrency" type="text" value="USD" />
+            </div>
+            <button id="serpSearchBtn" style="background:#4f46e5;">🔍 Tìm chuyến bay</button>
+          </div>
+          </div>
+
+          <div id="serpSearchStatus" style="margin-top:8px;"></div>
+
+          <!-- Outbound results -->
+          <div id="serpOutboundResults" style="margin-top:12px;"></div>
+
+          <!-- Return results (round trip only) -->
+          <div id="serpReturnResults" style="margin-top:12px;"></div>
+
+          <!-- Save button (shown after selecting flight) -->
+          <div id="serpFlightSaveArea" style="display:none; margin-top:16px; border-top:2px solid #e2e8f0; padding-top:16px;">
+            <button id="serpFlightSaveBtn" style="background:#16a34a;">💾 Lưu chuyến bay đã chọn</button>
+            <div id="serpFlightSaveStatus" style="margin-top:8px;"></div>
+          </div>
+        </section>
+
+        </div>
+
+        <!-- Saved search results (plain list) -->
+        <section class="card">
+          <h2>📌 Lựa chọn đã lưu (kết quả tìm kiếm, chưa đặt chỗ)</h2>
+          <div id="savedSelection" class="hint">Chưa lưu lựa chọn nào.</div>
+        </section>
+      </div>
+
+      <div id="itinerarySection" class="section hidden">
+        <!-- Step 1: Source + Extract -->
+        <section class="card">
+          <h2>Bước 1: Chọn nguồn dữ liệu & trích xuất</h2>
+          <div style="margin-bottom: 10px;">
+            <div style="display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+              <label style="display:flex; align-items:center; gap:4px; cursor:pointer; padding:8px 14px; border:2px solid #e2e8f0; border-radius:8px; font-size:0.9em; transition:all 0.2s;" id="srcDbLabel">
+                <input type="radio" name="bookingSource" value="db" id="bookingSourceDb" checked />
+                📦 Từ chuyến bay & khách sạn đã lưu
+              </label>
+              <label style="display:flex; align-items:center; gap:4px; cursor:pointer; padding:8px 14px; border:2px solid #e2e8f0; border-radius:8px; font-size:0.9em; transition:all 0.2s;" id="srcFileLabel">
+                <input type="radio" name="bookingSource" value="file" id="bookingSourceFile" />
+                📁 Chọn file thủ công (HTML)
+              </label>
+              <label style="display:flex; align-items:center; gap:4px; cursor:pointer; padding:8px 14px; border:2px solid #e2e8f0; border-radius:8px; font-size:0.9em; transition:all 0.2s;" id="srcPdfLabel">
+                <input type="radio" name="bookingSource" value="pdf" id="bookingSourcePdf" />
+                📄 Upload lịch trình cũ (PDF)
+              </label>
+            </div>
+            <div id="dbBookingStatus" style="margin-top:6px; font-size:0.85em; color:#64748b;"></div>
+          </div>
+          <div id="fileSelectRow" style="display:none; margin-top:10px;">
+            <div class="row">
+              <div>
+                <label>✈️ File vé máy bay (HTML)</label>
+                <input type="file" id="flightFileInput" accept=".html,.htm" style="margin-top:4px;" />
+                <div id="flightFilePreview" style="font-size:0.8em; color:#64748b; margin-top:2px;"></div>
+              </div>
+              <div>
+                <label>🏨 File booking khách sạn (HTML) — chọn nhiều file nếu có</label>
+                <input type="file" id="hotelFileInput" accept=".html,.htm" multiple style="margin-top:4px;" />
+                <div id="hotelFilePreview" style="font-size:0.8em; color:#64748b; margin-top:2px;"></div>
+              </div>
+            </div>
+          </div>
+          <div id="pdfUploadRow" style="display:none; margin-top:10px;">
+            <div style="background:#1e1b4b; border:2px dashed #7c3aed; border-radius:10px; padding:16px; text-align:center;">
+              <div style="font-size:1.1em; margin-bottom:8px;">📄 Upload file PDF lịch trình cũ</div>
+              <div style="font-size:0.8em; color:#94a3b8; margin-bottom:10px;">Chọn 1 file PDF chứa lịch trình + vé bay + khách sạn. AI sẽ tự tách thông tin.</div>
+              <input type="file" id="fullPdfInput" accept=".pdf" style="margin-top:4px;" />
+              <div id="pdfExtractStatus" style="font-size:0.85em; color:#64748b; margin-top:8px;"></div>
+            </div>
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <button id="extractItineraryBtn" style="background:#2563eb; color:#fff; padding:8px 20px; border:none; border-radius:6px; cursor:pointer; font-size:0.95em;">
+              🔍 Trích xuất thông tin lịch trình
+            </button>
+            <div id="extractStatus" style="font-size:0.85em; color:#64748b; margin-left:10px; display:flex; align-items:center;"></div>
+          </div>
+        </section>
+
+        <!-- Step 2: Itinerary Info (auto-filled, editable) + Generate -->
+        <section class="card">
+          <h2>Bước 2: Thông tin lịch trình</h2>
+          <div class="hint" style="margin-bottom:8px;">
+            Thông tin được trích xuất tự động từ nguồn đã chọn. Bạn có thể chỉnh sửa hoặc bổ sung thêm.
+          </div>
+          <pre id="summaryItinerary" class="summary" style="display:none;">Chưa có dữ liệu.</pre>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label for="itParticipants">Participant(s)</label>
+              <textarea id="itParticipants" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label for="itAdditionalInfo">Additional information</label>
+              <textarea id="itAdditionalInfo" rows="4" placeholder="Nhập yêu cầu bổ sung để AI gen lịch trình theo ý bạn (điểm tham quan, giờ ưu tiên, lưu ý riêng, v.v.)"></textarea>
+            </div>
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label for="itTravelStartDate">Travel period - from</label>
+              <input id="itTravelStartDate" type="text" />
+            </div>
+            <div>
+              <label for="itTravelEndDate">Travel period - to</label>
+              <input id="itTravelEndDate" type="text" />
+            </div>
+            <div>
+              <label for="itTravelPurpose">Purpose of travel</label>
+              <input id="itTravelPurpose" type="text" />
+            </div>
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label for="itineraryOutput">File output</label>
+              <input id="itineraryOutput" type="text" value="output/itinerary.html" />
+            </div>
+            <button id="runItineraryBtn" style="background:#16a34a; color:#fff; padding:8px 20px; border:none; border-radius:6px; cursor:pointer; font-size:0.95em;">
+              ✅ Lưu & Tạo lịch trình
+            </button>
+          </div>
+          <!-- Hidden save button (kept for backward compat, triggered internally) -->
+          <button id="saveItineraryContextBtn" style="display:none;">Lưu thông tin lịch trình</button>
+        </section>
+
+        <!-- Step 3: Result -->
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Kết quả lịch trình</h2>
+            <button id="exportItineraryPdfBtn" class="export-pdf-btn">📄 Xuất PDF</button>
+          </div>
+          <iframe id="itineraryResult" class="itinerary-frame" title="Itinerary Preview"></iframe>
+        </section>
+      </div>
+
+      <div id="letterSection" class="section hidden">
+
+        <!-- Steps Bar -->
+        <div class="letter-steps-bar" style="display:flex; gap:0; margin-bottom:20px; background:#1e293b; border-radius:12px; overflow:hidden; border:1px solid #334155;">
+          <div class="letter-step active" data-letter-step="1" style="flex:1; padding:12px 16px; text-align:center; cursor:pointer; transition:all 0.3s; background:#4f46e5; color:#fff;">
+            <span style="font-weight:700;">①</span> Copy Prompt
+          </div>
+          <div class="letter-step" data-letter-step="2" style="flex:1; padding:12px 16px; text-align:center; cursor:pointer; transition:all 0.3s; color:#94a3b8;">
+            <span style="font-weight:700;">②</span> Paste JSON
+          </div>
+          <div class="letter-step" data-letter-step="3" style="flex:1; padding:12px 16px; text-align:center; cursor:pointer; transition:all 0.3s; color:#94a3b8;">
+            <span style="font-weight:700;">③</span> AI Sinh Thư
+          </div>
+          <div class="letter-step" data-letter-step="4" style="flex:1; padding:12px 16px; text-align:center; cursor:pointer; transition:all 0.3s; color:#94a3b8;">
+            <span style="font-weight:700;">④</span> Download
+          </div>
+        </div>
+
+        <!-- Step 1: Copy Prompt -->
+        <div id="letterGenStep1" class="letter-gen-step">
+          <section class="card">
+            <h2>📋 Copy Prompt cho Grok</h2>
+            <div class="hint">
+              Copy prompt bên dưới → Paste vào Grok cùng với TẤT CẢ tài liệu hồ sơ (passport, sao kê ngân hàng, giấy tờ tài sản, thư từ chối nếu có...) → Grok trả về JSON.
+            </div>
+            <div id="letterGenPromptDisplay" style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:16px; margin-top:12px; max-height:400px; overflow-y:auto; font-family:monospace; font-size:0.85em; white-space:pre-wrap; color:#e2e8f0;">
+              Đang tải prompt...
+            </div>
+            <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="letterGenCopyPromptBtn" style="background:#4f46e5; padding:10px 24px; font-size:14px;">📋 Copy Prompt</button>
+              <button id="letterGenGoStep2Btn" style="background:#64748b; padding:10px 20px; font-size:14px;">Đã có JSON → Tiếp ➡️</button>
+            </div>
+            <div id="letterGenCopyStatus" style="margin-top:8px; font-size:0.9em;"></div>
+          </section>
+        </div>
+
+        <!-- Step 2: Paste JSON -->
+        <div id="letterGenStep2" class="letter-gen-step" style="display:none;">
+          <section class="card">
+            <h2>📥 Paste JSON từ Grok</h2>
+            <div class="hint">
+              Paste JSON mà Grok trả về vào ô bên dưới. Hỗ trợ cả JSON thuần và JSON trong <code>```json</code> code block.
+            </div>
+            <textarea id="letterGenJsonInput" rows="20" style="width:100%; font-family:monospace; font-size:0.85em; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:12px;" placeholder='Paste JSON từ Grok vào đây...
+
+{
+  "applicant": {
+    "full_name": "NGUYEN VAN A",
+    "dob": "15 March 1990",
+    ...
+  },
+  "trip": { ... },
+  "financial": { ... },
+  "refusal_history": null
+}'></textarea>
+            <div style="margin-top:10px;">
+              <label for="letterGenAdditionalContext" style="font-weight:600;">Thông tin bổ sung (tùy chọn)</label>
+              <textarea id="letterGenAdditionalContext" rows="3" placeholder="VD: Nhấn mạnh tự túc tài chính, không ở lại nhà người thân qua đêm..." style="width:100%; margin-top:4px;"></textarea>
+            </div>
+
+            <!-- Buttons: Check Group first, then Generate -->
+            <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="letterGenCheckGroupBtn" style="background:#7c3aed; padding:10px 24px; font-size:14px; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:600;">🔍 Kiểm Tra Group</button>
+              <button id="letterGenBackStep1Btn" style="background:#64748b; padding:10px 20px; font-size:14px;">← Quay lại</button>
+            </div>
+            <div id="letterGenJsonStatus" style="margin-top:8px; font-size:0.9em;"></div>
+
+            <!-- Group Application Panel (shown after Check Group) -->
+            <div id="letterGenGroupPanel" style="display:none; margin-top:16px; background:#1e1b4b; border:2px solid #7c3aed; border-radius:12px; padding:16px;">
+              <h3 style="margin:0 0 8px 0; color:#c4b5fd;">👥 Group Application Detected</h3>
+              <div id="letterGenGroupInfo" style="font-size:0.9em; color:#e2e8f0; margin-bottom:12px;"></div>
+              <div id="letterGenGroupTable" style="overflow-x:auto; margin-bottom:12px;"></div>
+              <div class="row" style="gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                <div style="flex:1; min-width:200px;">
+                  <label for="letterGenGroupId" style="font-weight:600; color:#c4b5fd;">Group Application ID</label>
+                  <input id="letterGenGroupId" type="text" placeholder="VD: ABC123 (để trống nếu chưa có)" style="width:100%; margin-top:4px; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:8px;" />
+                </div>
+                <div style="flex:1; min-width:200px;">
+                  <label for="letterGenGroupLabel" style="font-weight:600; color:#c4b5fd;">Nhãn nhóm (tùy chọn)</label>
+                  <input id="letterGenGroupLabel" type="text" placeholder="VD: Example Family, Nguyen Group" style="width:100%; margin-top:4px; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:8px;" />
+                </div>
+              </div>
+              <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <button id="letterGenExportGroupPdfBtn" type="button" style="background:#0ea5e9; padding:8px 18px; font-size:13px; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">📄 Xuất PDF — Group List</button>
+                <div id="letterGenGroupStatus" style="font-size:0.85em; display:flex; align-items:center;"></div>
+              </div>
+            </div>
+
+            <!-- No group message (shown when only 1 person) -->
+            <div id="letterGenNoGroupPanel" style="display:none; margin-top:16px; background:#1e3a5f; border:1px solid #334155; border-radius:12px; padding:16px;">
+              <p style="color:#93c5fd; margin:0;">👤 Chỉ phát hiện <strong>1 người</strong> — không cần tạo Group List.</p>
+            </div>
+
+            <!-- Generate letter button (shown AFTER group check) -->
+            <div id="letterGenGeneratePanel" style="display:none; margin-top:16px; border-top:1px solid #334155; padding-top:16px;">
+              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <button id="letterGenApplyJsonBtn" style="background:#16a34a; padding:10px 24px; font-size:14px;">🚀 Tạo Thư Giải Trình</button>
+                <span id="letterGenSelectedPerson" style="color:#c4b5fd; font-size:0.9em;"></span>
+              </div>
+            </div>
+
+
+          </section>
+        </div>
+
+        <!-- Step 3: AI Generate + Review -->
+        <div id="letterGenStep3" class="letter-gen-step" style="display:none;">
+          <section class="card">
+            <h2>✍️ Kết quả thư giải trình</h2>
+            <div id="letterGenResultInfo" class="hint" style="margin-bottom:10px;"></div>
+
+            <!-- Letter tabs (visible when 2+ letters) -->
+            <div id="letterGenTabs" style="display:none; margin-bottom:12px;">
+              <button id="letterGenTabMain" class="letter-tab-btn active" style="padding:8px 16px; background:#4f46e5; color:#fff; border:none; border-radius:6px 6px 0 0; cursor:pointer; font-weight:600;">📄 Thư Giải Trình</button>
+              <button id="letterGenTabRefusal" class="letter-tab-btn" style="padding:8px 16px; background:#334155; color:#94a3b8; border:none; border-radius:6px 6px 0 0; cursor:pointer; font-weight:600;">📄 Giải Thích Từ Chối</button>
+              <button id="letterGenTabInvitation" class="letter-tab-btn" style="padding:8px 16px; background:#334155; color:#94a3b8; border:none; border-radius:6px 6px 0 0; cursor:pointer; font-weight:600; display:none;">✉️ Thư Mời</button>
+            </div>
+
+            <!-- Main letter textarea -->
+            <div id="letterGenMainPanel">
+              <label style="font-weight:600; display:block; margin-bottom:4px;">Explanation Letter</label>
+              <textarea id="letterGenMainText" rows="25" style="width:100%; font-family:'Times New Roman', serif; font-size:0.95em; line-height:1.6; padding:16px; border:1px solid #334155; border-radius:8px; background:#0f172a; color:#e2e8f0;"></textarea>
+            </div>
+
+            <!-- Refusal letter textarea (hidden by default) -->
+            <div id="letterGenRefusalPanel" style="display:none;">
+              <label style="font-weight:600; display:block; margin-bottom:4px;">Explanation of Previous Visa Refusals</label>
+              <textarea id="letterGenRefusalText" rows="20" style="width:100%; font-family:'Times New Roman', serif; font-size:0.95em; line-height:1.6; padding:16px; border:1px solid #334155; border-radius:8px; background:#0f172a; color:#e2e8f0;"></textarea>
+            </div>
+
+            <!-- Invitation letter textarea (hidden by default) -->
+            <div id="letterGenInvitationPanel" style="display:none;">
+              <label style="font-weight:600; display:block; margin-bottom:4px;">Invitation Letter for Australian Visa Application</label>
+              <textarea id="letterGenInvitationText" rows="25" style="width:100%; font-family:'Times New Roman', serif; font-size:0.95em; line-height:1.6; padding:16px; border:1px solid #334155; border-radius:8px; background:#0f172a; color:#e2e8f0;"></textarea>
+            </div>
+
+            <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="letterGenDownloadMainBtn" style="background:#16a34a; padding:10px 24px; font-size:14px;">📥 Tải DOCX — Thư Giải Trình</button>
+              <button id="letterGenDownloadRefusalBtn" style="background:#0ea5e9; padding:10px 20px; font-size:14px; display:none;">📥 Tải DOCX — Thư Từ Chối</button>
+              <button id="letterGenDownloadInvitationBtn" style="background:#f59e0b; padding:10px 20px; font-size:14px; color:#000; border:none; border-radius:8px; cursor:pointer; font-weight:600; display:none;">✉️ Tải DOCX — Thư Mời</button>
+              <button id="letterGenBackStep2Btn" style="background:#64748b; padding:10px 20px; font-size:14px;">← Sửa JSON</button>
+              <button id="letterGenStartOverBtn" style="background:#dc2626; padding:10px 20px; font-size:14px;">🔄 Làm lại</button>
+            </div>
+            <div id="letterGenDownloadStatus" style="margin-top:8px; font-size:0.9em;"></div>
+
+          </section>
+        </div>
+
+      </div>
+
+
+      <div id="outputsSection" class="section hidden">
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Kết quả lịch trình</h2>
+            <button id="exportCombinedItineraryPdfBtn" class="export-pdf-btn">📄 Xuất PDF</button>
+          </div>
+          <iframe id="combinedItineraryResult" class="itinerary-frame" title="Combined Itinerary Preview"></iframe>
+        </section>
+
+      </div>
+
+      <div id="translateSection" class="section hidden">
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Dịch tài liệu (đa luồng)</h2>
+          </div>
+          <div class="hint">
+            Chọn hồ sơ từ Drive → AI tự quét → phát hiện file cần dịch → tạo luồng → ấn Dịch tất cả.
+          </div>
+
+          <!-- ===== WORKSPACE SELECTOR (NEW) ===== -->
+          <div id="workspacePanel" style="margin-top:12px; border:2px solid #8b5cf6; border-radius:10px; padding:16px; background:linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);">
+            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+              <div style="flex:1; min-width:280px;">
+                <label for="workspaceSelect" style="font-weight:700; display:block; margin-bottom:6px; color:#6d28d9;">
+                  📋 Hôm nay bạn muốn dịch hồ sơ nào?
+                </label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <select id="workspaceSelect" style="flex:1; padding:10px 14px; border-radius:8px; border:2px solid #c4b5fd; font-size:14px; background:#fff; font-weight:500;">
+                    <option value="">-- Đang tải danh sách... --</option>
+                  </select>
+                  <button id="refreshWorkspacesBtn" type="button" title="Tải lại danh sách"
+                    style="background:#7c3aed; padding:10px 14px; border:none; border-radius:8px; color:#fff; cursor:pointer; font-size:14px; white-space:nowrap;">
+                    🔄
+                  </button>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; align-items:flex-end;">
+                <button id="workspaceScanBtn" type="button"
+                  style="background:#7c3aed; padding:10px 20px; font-size:14px; white-space:nowrap; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:600;">
+                  🤖 Quét hồ sơ đã chọn
+                </button>
+                <button id="workspaceScanAllBtn" type="button"
+                  style="background:#2563eb; padding:10px 20px; font-size:14px; white-space:nowrap; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:600;">
+                  🌐 Quét tất cả hồ sơ
+                </button>
+              </div>
+            </div>
+            <div id="workspaceScanStatus" style="margin-top:8px; font-size:0.9em; color:#64748b;"></div>
+            <div id="workspaceScanProgress" style="display:none; margin-top:8px;">
+              <div style="background:#e2e8f0; border-radius:6px; height:6px; overflow:hidden;">
+                <div id="workspaceScanProgressBar"
+                  style="background:#7c3aed; height:100%; width:0%; transition:width 0.3s ease;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== MARK COMPLETE BAR (sticky bottom, hidden until workspace selected) ===== -->
+          <div id="workspaceCompletePanel" style="display:none; position:fixed; bottom:0; left:0; right:0; z-index:9999; padding:14px 24px; background:linear-gradient(135deg, #065f46 0%, #047857 50%, #059669 100%); box-shadow:0 -4px 20px rgba(0,0,0,0.3); border-top:3px solid #34d399;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; max-width:1400px; margin:0 auto;">
+              <span id="workspaceCompleteInfo" style="font-size:1em; color:#ecfdf5; font-weight:500;">
+                📂 Đang dịch: <strong>---</strong>
+              </span>
+              <button id="markCompleteBtn" type="button"
+                style="background:#fff; padding:12px 28px; font-size:15px; color:#065f46; border:none; border-radius:8px; cursor:pointer; font-weight:700; box-shadow:0 2px 8px rgba(0,0,0,0.2); transition:transform 0.15s ease;">
+                🚀 Báo cáo: Đã Dịch Xong
+              </button>
+            </div>
+          </div>
+
+          <!-- ===== MANUAL BULK UPLOAD (fallback) ===== -->
+          <details style="margin-top:12px;">
+            <summary style="cursor:pointer; font-weight:600; font-size:0.9em; color:#64748b;">
+              📂 Upload file thủ công (không qua Drive)
+            </summary>
+          <div style="margin-top:8px; border:2px dashed #4f46e5; border-radius:10px; padding:16px; background:#eef2ff;">
+            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+              <div style="flex:1; min-width:250px;">
+                <label for="bulkTranslateFiles" style="font-weight:600; display:block; margin-bottom:6px;">📂 Chọn tất cả file cần kiểm tra</label>
+                <input id="bulkTranslateFiles" type="file" accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp,.webp" multiple
+                  style="width:100%;" />
+              </div>
+              <div style="display:flex; gap:8px; align-items:flex-end;">
+                <button id="bulkCheckBtn" type="button"
+                  style="background:#4f46e5; padding:10px 20px; font-size:14px; white-space:nowrap;">
+                  🤖 Quét & Phân loại
+                </button>
+              </div>
+            </div>
+            <div id="bulkCheckStatus" style="margin-top:8px; font-size:0.9em; color:#64748b;"></div>
+            <div id="bulkCheckProgress" style="display:none; margin-top:8px;">
+              <div style="background:#e2e8f0; border-radius:6px; height:6px; overflow:hidden;">
+                <div id="bulkCheckProgressBar"
+                  style="background:#4f46e5; height:100%; width:0%; transition:width 0.3s ease;"></div>
+              </div>
+            </div>
+          </div>
+          </details>
+
+          <!-- Results Table -->
+          <div id="bulkCheckResults" style="display:none; margin-top:16px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+              <h3 style="margin:0;">📋 Kết quả quét</h3>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <span id="bulkResultSummary" style="font-size:0.9em; color:#64748b;"></span>
+              </div>
+            </div>
+            <div style="overflow-x:auto; max-height:350px; overflow-y:auto;">
+              <table id="bulkResultsTable" style="width:100%; border-collapse:collapse; font-size:0.88em;">
+                <thead style="position:sticky; top:0; background:#f1f5f9;">
+                  <tr>
+                    <th style="padding:8px; text-align:left; border-bottom:2px solid #cbd5e1;">#</th>
+                    <th style="padding:8px; text-align:left; border-bottom:2px solid #cbd5e1;">Hồ sơ</th>
+                    <th style="padding:8px; text-align:left; border-bottom:2px solid #cbd5e1;">Tên file</th>
+                    <th style="padding:8px; text-align:center; border-bottom:2px solid #cbd5e1;">Ngôn ngữ</th>
+                    <th style="padding:8px; text-align:center; border-bottom:2px solid #cbd5e1;">Trạng thái</th>
+                    <th style="padding:8px; text-align:left; border-bottom:2px solid #cbd5e1;">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody id="bulkResultsBody"></tbody>
+              </table>
+            </div>
+            <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="bulkCreateStreamsBtn" type="button"
+                style="background:#16a34a; padding:10px 20px; font-size:14px;">
+                🔀 Tạo luồng cho file cần dịch
+              </button>
+              <button id="bulkTranslateAllBtn" type="button"
+                style="background:#dc2626; padding:10px 20px; font-size:14px; display:none;">
+                🚀 Dịch tất cả
+              </button>
+              <button id="bulkPrintAllPdfBtn" type="button"
+                style="background:#7c3aed; padding:10px 20px; font-size:14px; display:none;">
+                🖨️ In tất cả PDF
+              </button>
+              <button id="addTranslateFlowBtn" type="button"
+                style="background:#64748b; padding:8px 14px; font-size:13px;">
+                ➕ Thêm luồng thủ công
+              </button>
+            </div>
+          </div>
+
+          <!-- Show manual add button when no results yet -->
+          <div id="bulkManualFallback" style="margin-top:12px; display:flex; gap:10px;">
+            <button id="addTranslateFlowBtnFallback" type="button"
+              style="background:#16a34a; padding:8px 16px;">
+              ➕ Thêm luồng mới
+            </button>
+            <button id="deleteAllTranslateFlowsBtn" type="button"
+              onclick="deleteAllTranslationFlows()"
+              style="background:#ef4444; padding:8px 16px;">
+              🗑️ Xóa tất cả luồng dịch
+            </button>
+          </div>
+        </section>
+
+        <div id="translateFlowsContainer"></div>
+      </div>
+
+      <div id="classifierSection" class="section hidden">
+        <section class="card">
+          <h2>AI Phân loại hồ sơ visa</h2>
+          <div class="hint">
+            File từ bước trước sẽ tự động hiển thị ở đây. Bấm <strong>🤖 Chạy AI phân loại</strong> để phân loại, gắn tiền tố, và sắp xếp theo từng người.
+          </div>
+          <input id="classifierInputDir" type="hidden" value="phanloai/input" />
+          <input id="classifierOutputDir" type="hidden" value="phanloai/output" />
+          <div style="margin-top: 10px;">
+            <button id="runClassifierBtn" style="background:#4f46e5; padding:12px 24px; font-size:15px;">🤖 Chạy AI phân loại</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap;">
+            <h2 style="margin:0;">File nguồn trong phanloai/input</h2>
+            <button id="loadClassifierFilesBtn" style="padding:6px 12px; font-size:12px;">🔄 Refresh</button>
+            <button id="deleteAllClassifierBtn" style="padding:6px 14px; font-size:13px; background:#dc2626; color:#fff; border:none; border-radius:6px; cursor:pointer; display:none;">🗑️ Xóa tất cả</button>
+          </div>
+          <div id="classifierFileList" class="file-list empty">Chưa có file.</div>
+        </section>
+
+        <section class="card">
+          <h2>Kết quả phân loại</h2>
+          <div id="classifierResult" class="summary" style="white-space:normal; overflow-x:auto;">Chưa chạy.</div>
+          <div id="pipelineToInputBtns" style="margin-top:12px; display:none; gap:10px; flex-wrap:wrap;">
+            <button id="sendToInputBtn" style="background:#2563eb;color:#fff;padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:14px;">➡️ Chuyển kết quả sang Input (Booking/Letter) → Tab ④</button>
+          </div>
+        </section>
+      </div>
+
+      <div id="pdfSection" class="section hidden">
+        <section class="card">
+          <h2>✂️ Tách PDF thủ công</h2>
+          <div class="hint">
+            Chọn nguồn file PDF (upload từ máy hoặc lấy từ kết quả AI Splitter), nhập số file con + khoảng trang. Kết quả lưu chung với AI Splitter để chuyển sang phân loại 1 lượt.
+          </div>
+
+          <!-- Source toggle -->
+          <div style="margin-top: 12px; display:flex; gap:16px; align-items:center;">
+            <label style="font-weight:600;">Nguồn file:</label>
+            <label style="cursor:pointer;">
+              <input type="radio" name="manualSplitSource" value="upload" checked /> 📤 Upload từ máy
+            </label>
+            <label style="cursor:pointer;">
+              <input type="radio" name="manualSplitSource" value="ai" /> 🤖 Lấy từ AI Splitter
+            </label>
+          </div>
+
+          <!-- Option A: Upload from computer -->
+          <div id="manualSplitUploadPanel" style="margin-top: 10px;">
+            <div class="row">
+              <div>
+                <label for="manualSplitFileInput">Chọn file PDF từ máy</label>
+                <input type="file" id="manualSplitFileInput" accept=".pdf" />
+              </div>
+              <button id="manualSplitUploadBtn" style="padding:8px 16px;">📄 Đọc file</button>
+            </div>
+            <div id="manualSplitUploadInfo" class="hint" style="margin-top:6px;"></div>
+          </div>
+
+          <!-- Option B: Pick from AI Splitter results -->
+          <div id="manualSplitAIPanel" style="margin-top: 10px; display:none;">
+            <div>
+              <label for="manualSplitAISearch">🔍 Tìm file (gõ tên người / tên file)</label>
+              <input type="text" id="manualSplitAISearch" placeholder="Ví dụ: NGUYEN, Passport, Hồ sơ con..." style="width:100%; margin-bottom:6px;" />
+            </div>
+            <div id="manualSplitAIFileList" style="max-height:300px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fafafa;"></div>
+            <div id="manualSplitAIInfo" class="hint" style="margin-top:6px;"></div>
+          </div>
+
+          <!-- Split form -->
+          <div id="manualSplitFormArea" style="margin-top: 12px; display:none;">
+            <div class="row" style="align-items:flex-end;">
+              <div>
+                <label for="pdfManualCount">Số file sau khi tách</label>
+                <input id="pdfManualCount" type="number" min="1" max="20" value="1" />
+              </div>
+              <button id="pdfBuildSplitFormBtn">Tạo form tách</button>
+            </div>
+            <div id="pdfManualPageInfo" class="hint" style="margin-top:6px;"></div>
+            <div id="pdfManualSegments" style="margin-top: 10px;"></div>
+            <div style="margin-top: 10px;">
+              <button id="pdfRunSplitBtn" style="background:#4f46e5; padding:12px 24px; font-size:15px;">✂️ Thực hiện tách file</button>
+            </div>
+          </div>
+
+          <!-- Results area -->
+          <div id="manualSplitResultArea" style="margin-top:12px; display:none;">
+            <h3>✅ Kết quả tách thủ công</h3>
+            <div id="manualSplitResultList"></div>
+            <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="manualSplitDownloadBtn" style="padding:8px 16px; background:#4f46e5; color:#fff; border:none; border-radius:6px; cursor:pointer;">📦 Download tất cả (ZIP)</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>📋 Tách File Scan (Theo Xác Nhận Dịch)</h2>
+          <div class="hint">
+            Upload file scan lớn (nhiều hồ sơ). AI nhận diện trang <b>xác nhận dịch thuật</b> (Passport Lounge) → tự động tách thành các file riêng.
+          </div>
+
+          <!-- Upload area -->
+          <div class="row" style="margin-top: 10px; align-items: flex-end;">
+            <div style="flex:1;">
+              <label for="scanSplitFileInput">Chọn file PDF scan</label>
+              <input type="file" id="scanSplitFileInput" accept=".pdf" style="display:block; margin-top:4px;" />
+            </div>
+            <button id="scanSplitRunBtn" style="padding:10px 20px; background:#4f46e5; color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:14px; white-space:nowrap;">
+              🔍 Quét & Tách
+            </button>
+          </div>
+
+          <!-- Progress area -->
+          <div id="scanSplitProgressArea" style="margin-top:12px; display:none;">
+            <div id="scanSplitProgressText" style="font-size:0.9em; color:#6b7280; margin-bottom:4px;"></div>
+            <div style="background:#e5e7eb; border-radius:6px; height:10px; overflow:hidden;">
+              <div id="scanSplitProgressBar" style="background:#4f46e5; height:100%; width:0%; transition:width 0.3s; border-radius:6px;"></div>
+            </div>
+            <!-- Page grid -->
+            <div id="scanSplitPageGrid" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:3px;"></div>
+          </div>
+
+          <!-- Error area -->
+          <div id="scanSplitErrorArea" style="margin-top:10px; display:none; padding:10px; background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; color:#dc2626;"></div>
+
+          <!-- Results area -->
+          <div id="scanSplitResultArea" style="margin-top:12px; display:none;">
+            <h3 id="scanSplitResultTitle" style="margin-bottom:8px;"></h3>
+            <div id="scanSplitResultList" style="max-height:400px; overflow-y:auto;"></div>
+            <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="scanSplitDownloadZipBtn" style="padding:8px 16px; background:#4f46e5; color:#fff; border:none; border-radius:6px; cursor:pointer;">📦 Download tất cả (ZIP)</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Nối PDF</h2>
+          <div class="hint">
+            Bước 1: Chọn các file PDF cần ghép. Bước 2: Kéo thả ☰ hoặc bấm ⏫⏬ để sắp đúng thứ tự. Bước 3: Đặt tên → Nối PDF.
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <div>
+              <label for="pdfMergeFileInput">Chọn file PDF (chọn nhiều lần để thêm file)</label>
+              <input type="file" id="pdfMergeFileInput" multiple accept=".pdf" style="display:block; margin-top:4px;" />
+              <div id="pdfMergeFileList" class="hint" style="margin-top:8px; min-height:24px; padding:8px; background:#f8fafc; border-radius:6px;">Chưa chọn file nào. Bấm "Chọn tệp" để thêm file PDF.</div>
+            </div>
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <div style="flex: 1; min-width: 200px;">
+              <label for="pdfMergeOutputName">Tên file sau khi nối (không cần .pdf)</label>
+              <input type="text" id="pdfMergeOutputName" placeholder="VD: Ho so tong hop" style="width:100%; padding:8px; margin-top:4px; border:1px solid #d1d5db; border-radius:6px;" />
+            </div>
+            <div style="margin-left: 12px; align-self: flex-end; display:flex; gap:8px;">
+              <button id="pdfRunMergeBtn">Nối PDF</button>
+              <button id="pdfClearMergeBtn" style="background:#dc2626;">🗑️ Xóa tất cả</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Merged PDF Results -->
+        <section id="mergedPdfResultsCard" class="card" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h2 style="margin:0;">📋 Kết quả nối PDF</h2>
+            <div style="display:flex; gap:6px;">
+              <button id="downloadAllMergedBtn" style="background:#4f46e5; padding:6px 14px; font-size:0.85em;">⬇️ Tải tất cả (ZIP)</button>
+              <button id="deleteAllMergedBtn" style="background:#dc2626; padding:6px 14px; font-size:0.85em;">🗑️ Xóa tất cả</button>
+            </div>
+          </div>
+          <div id="mergedPdfResultsList" style="margin-top:12px;"></div>
+        </section>
+
+
+      </div>
+
+
+      <!-- AI PDF Splitter Section -->
+      <div id="aisplitterSection" class="section hidden">
+        <section class="card">
+          <h2>📎 Tách PDF bằng AI (Vision API)</h2>
+          <div class="hint">
+            File từ bước Kiểm tra sẽ được chuyển vào đây. Chọn file cần tách → AI tự nhận diện từng trang → phân loại → tách thành file riêng.
+          </div>
+
+          <!-- File list from splitter_uploads -->
+          <div style="margin-top: 12px;">
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap;">
+              <h3 style="margin:0;">📁 File chờ tách</h3>
+              <button id="refreshSplitterListBtn" style="padding:6px 12px; font-size:12px;">🔄 Refresh</button>
+              <button id="splitAllBtn" style="padding:6px 14px; font-size:13px; background:#4f46e5; color:#fff; border:none; border-radius:6px; cursor:pointer; display:none;">✂️ Tách tất cả</button>
+              <button id="deleteAllSplitterBtn" style="padding:6px 14px; font-size:13px; background:#dc2626; color:#fff; border:none; border-radius:6px; cursor:pointer; display:none;">🗑️ Xóa tất cả</button>
+            </div>
+            <div id="splitterFileList" class="file-list empty">Chưa có file. Hãy quét ở Tab ⓪ rồi gửi file cần tách sang đây.</div>
+          </div>
+
+          <!-- Manual upload (collapsible) -->
+          <details style="margin-top: 16px;">
+            <summary style="cursor:pointer; color:#6b7280; font-size:13px;">📤 Hoặc upload thủ công...</summary>
+            <div class="row" style="margin-top: 8px;">
+              <div>
+                <label for="splitterFileInput">Chọn file PDF</label>
+                <input type="file" id="splitterFileInput" accept=".pdf" />
+              </div>
+              <button id="splitterUploadBtn">📤 Upload & Tách</button>
+            </div>
+          </details>
+
+          <div id="splitterProgress" style="margin-top: 10px; display:none;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <progress id="splitterProgressBar" value="0" max="100" style="flex:1;"></progress>
+              <span id="splitterProgressText">0%</span>
+            </div>
+            <div id="splitterStatus" class="hint" style="margin-top:4px;">Đang xử lý...</div>
+          </div>
+        </section>
+
+        <section class="card" id="splitterClassificationsCard" style="display:none;">
+          <h2>Kết quả phân loại từng trang</h2>
+          <div id="splitterClassifications" style="max-height:400px; overflow-y:auto;"></div>
+        </section>
+
+        <section class="card" id="splitterResultsCard" style="display:none;">
+          <h2>✅ File đã tách</h2>
+          <div id="splitterResults"></div>
+          <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="splitterDownloadAllBtn">📦 Tải tất cả (ZIP)</button>
+          </div>
+        </section>
+
+        <!-- Persistent output history (survives F5) -->
+        <section class="card" id="splitterOutputHistoryCard">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap;">
+            <h2 style="margin:0;">📂 Tất cả file đã tách (AI + Thủ công)</h2>
+            <button id="refreshOutputHistoryBtn" style="padding:6px 12px; font-size:12px;">🔄 Refresh</button>
+            <button id="saveOutputToInputBtn" style="padding:6px 14px; font-size:13px; background:#16a34a; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">💾 Lưu vào thư mục gốc</button>
+            <button id="clearAllOutputsBtn" style="padding:6px 14px; font-size:13px; background:#dc2626; color:#fff; border:none; border-radius:6px; cursor:pointer;">🗑️ Xóa tất cả kết quả</button>
+          </div>
+          <div class="hint">Danh sách tất cả file output (AI + thủ công) trong <code>splitter_outputs/</code>. Dữ liệu này không mất khi F5.</div>
+          <div id="splitterOutputHistoryList" style="margin-top:8px;">Đang tải...</div>
+        </section>
+      </div>
+
+      <!-- ⑨ Edit PDF Section -->
+      <div id="editpdfSection" class="section hidden">
+        <section class="card">
+          <h2>✏️ Sửa PDF</h2>
+          <div class="hint">
+            Upload file PDF → xem nội dung trực quan → click vào text để sửa → Enter lưu → bấm 💾 Lưu PDF.
+          </div>
+
+          <div class="row" style="margin-top:12px; align-items:center; gap:12px;">
+            <div>
+              <label for="editPdfFileInput">Chọn file PDF</label>
+              <input type="file" id="editPdfFileInput" accept=".pdf" />
+            </div>
+            <div id="editPdfEditCount" style="font-size:13px; color:#64748b;"></div>
+          </div>
+
+          <div id="editPdfStatus" style="margin-top:8px;"></div>
+
+          <!-- Visual PDF viewer -->
+          <div id="editPdfViewer" style="margin-top:16px; display:none; text-align:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:13px; color:#64748b;">Trang:</span>
+                <button id="editPdfPrevPage" style="padding:5px 14px; border:1px solid #cbd5e1; border-radius:4px; background:#f1f5f9; cursor:pointer; font-size:14px; color:#334155;">&#9664; Trước</button>
+                <span id="editPdfPageInfo" style="font-size:13px; font-weight:600;">1 / 1</span>
+                <button id="editPdfNextPage" style="padding:5px 14px; border:1px solid #cbd5e1; border-radius:4px; background:#f1f5f9; cursor:pointer; font-size:14px; color:#334155;">Sau &#9654;</button>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:13px; color:#64748b;">Zoom:</span>
+                <button id="editPdfZoomOut" style="padding:5px 14px; border:1px solid #cbd5e1; border-radius:4px; background:#f1f5f9; cursor:pointer; font-size:18px; font-weight:bold; color:#334155; line-height:1;">-</button>
+                <span id="editPdfZoomInfo" style="font-size:13px; font-weight:600;">100%</span>
+                <button id="editPdfZoomIn" style="padding:5px 14px; border:1px solid #cbd5e1; border-radius:4px; background:#f1f5f9; cursor:pointer; font-size:18px; font-weight:bold; color:#334155; line-height:1;">+</button>
+              </div>
+              <button id="editPdfSaveBtn" style="padding:8px 20px; background:#16a34a; color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:14px; font-weight:600;">&#128190; Lưu PDF</button>
+            </div>
+            <div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">
+              💡 Click vào text để sửa · Enter = lưu · Shift+Enter = xuống dòng · Esc = hủy
+            </div>
+            <div id="editPdfCanvasWrap" style="position:relative; display:inline-block; border:1px solid #e2e8f0; border-radius:8px; overflow:auto; max-width:100%; max-height:80vh; background:#e5e7eb; margin:0 auto;">
+              <canvas id="editPdfCanvas"></canvas>
+              <div id="editPdfOverlay" style="position:absolute; top:0; left:0; width:100%; height:100%;"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="editPdfResultSection" style="display:none;">
+          <div class="card-header-row">
+            <h2>📄 Kết quả PDF đã sửa</h2>
+            <a id="editPdfDownloadLink" href="#" download style="display:none; padding:8px 16px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-size:13px;">⬇️ Tải PDF</a>
+          </div>
+          <iframe id="editPdfPreview" style="width:100%; height:85vh; border:1px solid #e2e8f0; border-radius:8px;" title="Edited PDF Preview"></iframe>
+        </section>
+      </div>
+
+      <!-- ⑩ Compress Section -->
+      <div id="compressSection" class="section hidden">
+        <section class="card">
+          <h2>🗜️ Nén File Dưới 5MB (Manual Batch)</h2>
+          <div class="hint">
+            Chọn thư mục trên máy → quét đệ quy toàn bộ file trong các thư mục con <code>Final/</code> → nén file &gt; giới hạn.
+            Không liên quan Drive, không upload tự động.
+          </div>
+
+          <div class="row" style="margin-top:12px; align-items:flex-end; gap:10px;">
+            <div style="flex:1; min-width:260px;">
+              <label for="compressRootPath">Thư mục gốc cần quét</label>
+              <input id="compressRootPath" type="text" placeholder="Ví dụ: D:\\Ho so\\Batch 0421" />
+            </div>
+            <div style="width:140px;">
+              <label for="compressMaxMb">Giới hạn MB</label>
+              <input id="compressMaxMb" type="number" min="1" step="0.1" value="5" />
+            </div>
+            <button id="compressPickFolderBtn" style="background:#0ea5e9;">📁 Chọn thư mục</button>
+            <button id="compressScanBtn" style="background:#4f46e5;">🔍 Quét file trong Final</button>
+          </div>
+
+          <div id="compressScanStatus" style="margin-top:10px; font-size:13px; color:#94a3b8;">Chưa quét.</div>
+        </section>
+
+        <section class="card" id="compressResultsCard" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h2 style="margin:0;">📋 Danh sách file vượt giới hạn trong Final</h2>
+            <button id="compressAllBtn" style="background:#16a34a;">🗜️ Nén tất cả file &gt; giới hạn</button>
+          </div>
+
+          <div id="compressSummary" style="margin-top:10px; font-size:13px; color:#cbd5e1;"></div>
+          <div id="compressResultsTableWrap" style="margin-top:12px; overflow:auto;"></div>
+          <div id="compressActionStatus" style="margin-top:10px; font-size:13px; color:#94a3b8;"></div>
+        </section>
+      </div>
+
+    </div>
+
+    <style>
+      .col-resize-handle {
+        position: absolute; right: 0; top: 0; bottom: 0;
+        width: 5px; cursor: col-resize;
+        background: transparent; z-index: 10;
+        transition: background 0.15s;
+      }
+      .col-resize-handle:hover, .col-resize-handle.active {
+        background: #4f82e6;
+      }
+      .resizable-th { user-select: none; overflow: hidden; }
+      .precheck-table td { overflow: hidden; text-overflow: ellipsis; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";</script>
+    <script src="app.js"></script>
+    <script src="js/ui-helpers.js"></script>
+    <script src="js/projects.js"></script>
+    <script src="js/precheck.js"></script>
+    <script src="js/push-to-drive.js"></script>
+    <script src="js/manual-split.js"></script>
+    <script src="js/scan-splitter.js"></script>
+    <script src="js/pdf-tools.js"></script>
+    <script src="js/splitter.js"></script>
+    <script src="js/pipeline.js"></script>
+    <script src="js/translation.js"></script>
+    <script src="js/workspace.js"></script>
+    <script src="js/compress-tools.js"></script>
+    <script src="js/tab-nav.js"></script>
+    <script src="js/booking.js"></script>
+    <script src="js/flights.js"></script>
+    <script src="js/hotels.js"></script>
+    <script src="js/output.js"></script>
+    <script src="js/pdf-editor.js"></script>
+    <script src="js/letter-gen.js"></script>
+    <script src="js/events.js"></script>
+  </body>
+</html>
+

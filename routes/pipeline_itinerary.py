@@ -32,6 +32,33 @@ def _html_to_text(html_str: str) -> str:
 
 
 
+def _flight_selection_to_text(flights: List[Dict[str, Any]]) -> str:
+    """Plain text of the flight search results the user picked."""
+    lines = ["PLANNED FLIGHTS (search results, NOT booked):"]
+    for option in flights:
+        for leg in option.get("flights") or []:
+            dep = leg.get("departure_airport") or {}
+            arr = leg.get("arrival_airport") or {}
+            lines.append(
+                f"- {leg.get('airline', '')} {leg.get('flight_number', '')}: "
+                f"{dep.get('name', '')} ({dep.get('id', '')}) {dep.get('time', '')} -> "
+                f"{arr.get('name', '')} ({arr.get('id', '')}) {arr.get('time', '')}"
+            )
+    return "\n".join(lines)
+
+
+def _hotel_selection_to_text(hotels: List[Dict[str, Any]]) -> str:
+    """Plain text of the hotel search results the user picked."""
+    lines = ["PLANNED HOTELS (search results, NOT booked):"]
+    for h in hotels:
+        address = f", {h['address']}" if h.get("address") else ""
+        lines.append(
+            f"- {h.get('name', '')}{address}, {h.get('city', '')}: "
+            f"{h.get('check_in', '')} to {h.get('check_out', '')} ({h.get('nights', '')} nights)"
+        )
+    return "\n".join(lines)
+
+
 STEP_ORDER = ["ingest", "summary", "writer"]
 
 pipeline_itinerary_bp = Blueprint("pipeline_itinerary", __name__)
@@ -253,12 +280,10 @@ def run_itinerary():
     if from_db and project_id:
         booking = db.get_latest_booking(int(project_id))
         if not booking:
-            return jsonify({"error": "no_booking_in_db", "message": "Không tìm thấy booking trong database. Hãy tạo booking AI trước."}), 400
+            return jsonify({"error": "no_booking_in_db", "message": "Chưa có chuyến bay / khách sạn nào được lưu. Hãy tìm và lưu lựa chọn trước."}), 400
 
-        flight_text = _html_to_text(booking.get("flight_html", ""))
-        # Combine all hotel HTMLs
-        hotel_htmls = booking.get("hotel_htmls", [])
-        hotel_text = "\n\n---\n\n".join(_html_to_text(h) for h in hotel_htmls)
+        flight_text = _flight_selection_to_text(booking["booking_data"].get("flights", []))
+        hotel_text = _hotel_selection_to_text(booking["booking_data"].get("hotels", []))
     else:
         # Option C: PDF extracted text (single combined document)
         pdf_extracted_text = payload.get("pdf_extracted_text")
@@ -361,15 +386,14 @@ def run_itinerary_stream():
             if from_db and project_id:
                 booking = db.get_latest_booking(int(project_id))
                 if not booking:
-                    yield from send_event(-1, "❌ Không tìm thấy booking trong database")
+                    yield from send_event(-1, "❌ Chưa có chuyến bay / khách sạn nào được lưu. Hãy tìm và lưu lựa chọn trước.")
                     return
-                yield from send_event(1, "✅ Đã tải booking từ database")
+                yield from send_event(1, "✅ Đã tải lựa chọn đã lưu")
 
                 # Step 2: Extract text
-                yield from send_event(2, "⏳ Đang trích xuất nội dung booking...")
-                flight_text = _html_to_text(booking.get("flight_html", ""))
-                hotel_htmls = booking.get("hotel_htmls", [])
-                hotel_text = "\n\n---\n\n".join(_html_to_text(h) for h in hotel_htmls)
+                yield from send_event(2, "⏳ Đang đọc chuyến bay & khách sạn đã chọn...")
+                flight_text = _flight_selection_to_text(booking["booking_data"].get("flights", []))
+                hotel_text = _hotel_selection_to_text(booking["booking_data"].get("hotels", []))
                 yield from send_event(2, "✅ Trích xuất nội dung hoàn tất")
             else:
                 # Option C: PDF extracted text (single combined document)

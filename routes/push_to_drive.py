@@ -39,7 +39,7 @@ def push_to_drive():
     Upload all files from a local input subfolder back to Google Drive.
 
     Expects JSON body:
-        { "local_folder": "input/UC - CHU HIEP_abc123" }
+        { "local_folder": "input/UC - CHU AN_abc123" }
 
     Workflow:
     1. Read _meta.json → get drive_folder_id + base_name

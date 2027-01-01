@@ -1,210 +1,68 @@
-// Booking + AI Booking Functions
+// Trip Info + Saved Selection Functions
 // Extracted from app.js
 
-// ==================== AUTO-RESIZE IFRAME ====================
+// ==================== SAVED SELECTION ====================
 
-/**
- * Auto-resize an iframe to match its content height.
- * Listens for the 'load' event so it fires after srcdoc is rendered.
- */
-function autoResizeBookingIframe(iframe) {
-  if (!iframe) return;
-  iframe.onload = function () {
-    try {
-      const doc = iframe.contentDocument || iframe.contentWindow?.document;
-      if (!doc) return;
-      // Wait a tick for full render
-      setTimeout(() => {
-        const contentHeight = doc.documentElement.scrollHeight || doc.body.scrollHeight;
-        iframe.style.height = Math.max(contentHeight + 20, 200) + 'px';
-      }, 150);
-    } catch (e) {
-      iframe.style.height = '600px';
-    }
-  };
+// Plain list of the real search results the user picked (not a booking document)
+function renderSavedSelection(data) {
+  if (!savedSelectionEl) return;
+  const flights = (data.flights || []).flatMap((option) =>
+    (option.flights || []).map((leg) => {
+      const dep = leg.departure_airport || {};
+      const arr = leg.arrival_airport || {};
+      return `✈️ ${leg.airline || ""} ${leg.flight_number || ""}: ${dep.id || "?"} ${dep.time || ""} → ${arr.id || "?"} ${arr.time || ""}`;
+    })
+  );
+  const hotels = (data.hotels || []).map(
+    (h) => `🏨 ${h.name || ""} (${h.city || ""}): ${h.check_in || ""} → ${h.check_out || ""}`
+  );
+  const lines = [...flights, ...hotels];
+  savedSelectionEl.innerHTML = lines.length
+    ? `<ul>${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`
+    : "Chưa lưu lựa chọn nào.";
 }
 
-// ==================== BOOKING FUNCTIONS ====================
-
-function renderHotelTabs(htmls) {
-  hotelHtmls = htmls;
-  if (!htmls || htmls.length === 0) {
-    hotelBookingTabsEl.innerHTML = "";
-    hotelBookingResultEl.srcdoc = "<p>Chưa có booking.</p>";
-    syncCombinedPreviews();
+async function loadSavedSelection() {
+  const pid = getProjectId();
+  if (!pid) {
+    renderSavedSelection({});
     return;
   }
-
-  const tabs = htmls.map((_, i) => 
-    `<button class="hotel-tab-btn ${i === 0 ? 'active' : ''}" data-index="${i}">Khách sạn ${i + 1}</button>`
-  ).join("");
-  hotelBookingTabsEl.innerHTML = tabs;
-  
-  // Show first hotel
-  autoResizeBookingIframe(hotelBookingResultEl);
-  hotelBookingResultEl.srcdoc = htmls[0];
-  syncCombinedPreviews();
-
-  // Show export button
-  exportHotelPdfBtn.style.display = "inline-block";
-  // Show "export all" only when there are 2+ hotels
-  if (htmls.length >= 2) {
-    exportAllHotelPdfBtn.style.display = "inline-block";
-  } else {
-    exportAllHotelPdfBtn.style.display = "none";
-  }
-}
-
-function showHotelTab(index) {
-  if (hotelHtmls[index]) {
-    autoResizeBookingIframe(hotelBookingResultEl);
-    hotelBookingResultEl.srcdoc = hotelHtmls[index];
-    syncCombinedPreviews();
-    // Update active tab
-    document.querySelectorAll('.hotel-tab-btn').forEach((btn, i) => {
-      btn.classList.toggle('active', i === index);
-    });
-  }
-}
-
-async function runBookingGeneration() {
-  const guestName = guestNameEl.value.trim();
-  const startDate = startDateEl.value;
-  const destination = destinationEl.value;
-  const numDays = parseInt(numDaysEl.value);
-  const originAirport = originAirportEl.value;
-  const outputDir = bookingOutputEl.value.trim() || "output";
-
-  if (!guestName) {
-    alert("Vui lòng nhập tên khách!");
-    return;
-  }
-
-  hotelBookingResultEl.srcdoc = "<p>Đang tạo booking, vui lòng chờ...</p>";
-  flightBookingResultEl.srcdoc = "<p>Đang tạo booking, vui lòng chờ...</p>";
-
   try {
-    const res = await fetch("/api/booking/generate", {
+    const res = await fetch(`/api/booking/selection?project_id=${pid}`);
+    renderSavedSelection(await res.json());
+  } catch (error) {
+    console.error("Error loading selection:", error);
+  }
+}
+
+// part: { flights: [...] } or { hotels: [...] }
+async function saveSelection(part, statusEl) {
+  const pid = getProjectId();
+  if (!pid) {
+    statusEl.innerHTML = "<span style='color:#dc2626;'>❌ Vui lòng chọn hồ sơ trước khi lưu.</span>";
+    return;
+  }
+  try {
+    const res = await fetch("/api/booking/selection", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        guest_name: guestName,
-        start_date: startDate,
-        destination,
-        num_days: numDays,
-        origin_airport: originAirport,
-        output_dir: outputDir
-      }),
+      body: JSON.stringify({ project_id: pid, ...part }),
     });
-
-    let data;
-    try {
-      const responseText = await res.text();
-      data = JSON.parse(responseText);
-    } catch (e) {
-      throw new Error("❌ Có lỗi Server Nội bộ. Vui lòng mở bảng Terminal đen lên xem nó báo lỗi gì nhé!");
-    }
-    
+    const data = await res.json();
     if (!res.ok) {
-      hotelBookingResultEl.srcdoc = `<p>Lỗi: ${data.error || "Không thể tạo booking"}</p>`;
-      flightBookingResultEl.srcdoc = `<p>Lỗi: ${data.error || "Không thể tạo booking"}</p>`;
-      syncCombinedPreviews();
+      statusEl.innerHTML = `<span style='color:#dc2626;'>❌ ${data.error}</span>`;
       return;
     }
-
-    // Display hotel bookings with tabs
-    renderHotelTabs(data.hotel_htmls || []);
-
-    // Display flight booking
-    flightBookingResultEl.srcdoc = data.flight_html || "<p>Không có kết quả.</p>";
-    if (data.flight_html) {
-      exportFlightPdfBtn.style.display = "inline-block";
-    }
-    syncCombinedPreviews();
-
-  } catch (error) {
-    hotelBookingResultEl.srcdoc = `<p>Lỗi: ${error.message}</p>`;
-    flightBookingResultEl.srcdoc = `<p>Lỗi: ${error.message}</p>`;
-    syncCombinedPreviews();
+    renderSavedSelection(data);
+    checkDbBookingStatus();
+    statusEl.innerHTML = "<span style='color:#16a34a;'>✅ Đã lưu lựa chọn.</span>";
+  } catch (e) {
+    statusEl.innerHTML = `<span style='color:#dc2626;'>❌ ${e.message}</span>`;
   }
 }
 
-async function loadLatestBooking() {
-  const outputDir = bookingOutputEl.value.trim() || "output";
-  
-  try {
-    const res = await fetch(`/api/booking/latest?output_dir=${encodeURIComponent(outputDir)}`);
-    const data = await res.json();
-    
-    renderHotelTabs(data.hotel_htmls || []);
-    flightBookingResultEl.srcdoc = data.flight_html || "<p>Chưa có booking.</p>";
-    if (data.flight_html) {
-      exportFlightPdfBtn.style.display = "inline-block";
-    }
-    syncCombinedPreviews();
-  } catch (error) {
-    console.error("Error loading booking:", error);
-    syncCombinedPreviews();
-  }
-}
-
-async function loadDestinations() {
-  try {
-    const res = await fetch("/api/booking/destinations");
-    const data = await res.json();
-    
-    const datalistEl = document.getElementById("destinationList");
-    if (data.destinations && data.destinations.length > 0 && datalistEl) {
-      datalistEl.innerHTML = data.destinations
-        .map(d => `<option value="${d}">`)
-        .join("");
-    }
-  } catch (error) {
-    console.error("Error loading destinations:", error);
-  }
-}
-
-// ==================== AI BOOKING FUNCTIONS ====================
-
-function formatTripInfo(info) {
-  if (!info) return "Không có dữ liệu.";
-  let lines = [];
-  if (info.guest_names && info.guest_names.length > 0)
-    lines.push(`👤 Hành khách: ${info.guest_names.join(", ")}`);
-  if (info.destination_country)
-    lines.push(`🌍 Điểm đến: ${info.destination_country}`);
-  if (info.cities_to_visit && info.cities_to_visit.length > 0)
-    lines.push(`🏙️ Thành phố: ${info.cities_to_visit.join(", ")}`);
-  if (info.travel_start_date)
-    lines.push(`📅 Ngày đi: ${info.travel_start_date}`);
-  if (info.travel_end_date)
-    lines.push(`📅 Ngày về: ${info.travel_end_date}`);
-  if (info.num_nights)
-    lines.push(`🌙 Số đêm: ${info.num_nights}`);
-  if (info.origin_city)
-    lines.push(`📍 Xuất phát: ${info.origin_city}`);
-  if (info.origin_airport)
-    lines.push(`✈️ Sân bay: ${info.origin_airport}`);
-  if (info.return_point)
-    lines.push(`↩️ Điểm về: ${info.return_point}`);
-  if (info.destination_airport_hint)
-    lines.push(`🛬 Sân bay gợi ý điểm đến: ${info.destination_airport_hint}`);
-  if (info.return_airport_hint)
-    lines.push(`🛫 Sân bay gợi ý điểm về: ${info.return_airport_hint}`);
-  if (info.travel_purpose)
-    lines.push(`🎯 Mục đích: ${info.travel_purpose}`);
-  if (info.traveler_profile)
-    lines.push(`💼 Profile: ${info.traveler_profile}`);
-  if (info.additional_info)
-    lines.push(`📝 Thông tin bổ sung: ${info.additional_info}`);
-  if (info.city_stays && info.city_stays.length > 0)
-    lines.push(
-      `🏨 Phân bổ đêm: ${info.city_stays
-        .map((c) => `${c.city} (${c.nights})`)
-        .join(", ")}`
-    );
-  return lines.join("\n");
-}
+// ==================== TRIP INFO FUNCTIONS ====================
 
 function normalizeTripInfo(info) {
   return { ...DEFAULT_TRIP_INFO, ...(info || {}) };
@@ -517,193 +375,6 @@ async function loadLatestTripInfo() {
     setTripInfoForm(data.trip_info || {});
   } catch (error) {
     setTripInfoForm({});
-  }
-}
-
-async function runAIBooking(target = "both") {
-  const inputDir = (inputDirEl?.value || "").trim() || "input";
-  const outputDir = bookingOutputAIEl.value.trim() || "output";
-  const isHotelTarget = target === "hotel";
-  const isFlightTarget = target === "flight";
-  const activeBtn = isHotelTarget ? runAIBookingHotelBtn : isFlightTarget ? runAIBookingFlightBtn : runAIBookingHotelBtn;
-  const originalBtnText = activeBtn ? activeBtn.textContent : "🚀 Chạy";
-
-  const editedTripInfo = getTripInfoFromForm();
-
-  if (runAIBookingHotelBtn) runAIBookingHotelBtn.disabled = true;
-  if (runAIBookingFlightBtn) runAIBookingFlightBtn.disabled = true;
-  if (activeBtn) activeBtn.textContent = "⏳ AI đang xử lý...";
-  // Mutual lock: disable SerpAPI buttons while AI is running
-  if (serpHotelSearchBtn) { serpHotelSearchBtn.disabled = true; serpHotelSearchBtn.style.opacity = '0.5'; }
-  if (serpHotelGenerateBtn) { serpHotelGenerateBtn.disabled = true; serpHotelGenerateBtn.style.opacity = '0.5'; }
-  if (serpHotelGenerateStatusEl) serpHotelGenerateStatusEl.innerHTML = `<span style='color:#d97706; font-size:0.85em;'>⏳ Đang chờ AI Booking hoàn thành...</span>`;
-
-  // Build step-by-step progress UI
-  const stepLabels = {
-    1: "Trích xuất thông tin chuyến đi",
-    2: isHotelTarget
-      ? "AI chọn khách sạn"
-      : isFlightTarget
-        ? "AI chọn chuyến bay"
-        : "AI chọn khách sạn & chuyến bay",
-    3: isHotelTarget
-      ? "Tạo file HTML khách sạn"
-      : isFlightTarget
-        ? "Tạo file HTML máy bay"
-        : "Tạo file HTML booking",
-  };
-  aiBookingStatusEl.innerHTML = `
-    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin:8px 0;">
-      <div style="font-weight:600; margin-bottom:12px; color:#334155;">📋 Tiến trình tạo booking</div>
-      ${Object.entries(stepLabels).map(([k, v]) => `
-        <div id="ai-step-${k}" style="display:flex; align-items:center; gap:8px; padding:6px 8px; margin:4px 0; border-radius:6px; background:#fff; border:1px solid #e2e8f0; transition:all 0.3s;">
-          <span id="ai-step-icon-${k}" style="font-size:16px;">⬜</span>
-          <span style="color:#475569; font-size:0.9em;">${v}</span>
-          <span id="ai-step-msg-${k}" style="margin-left:auto; font-size:0.8em; color:#94a3b8;"></span>
-        </div>
-      `).join("")}
-    </div>`;
-
-  if (isHotelTarget || target === "both") {
-    hotelBookingResultEl.srcdoc = "<p style='color:#94a3b8;padding:20px;'>⏳ Đang tạo booking khách sạn...</p>";
-  }
-  if (isFlightTarget || target === "both") {
-    flightBookingResultEl.srcdoc = "<p style='color:#94a3b8;padding:20px;'>⏳ Đang tạo booking máy bay...</p>";
-  }
-  aiReasoningSectionEl.style.display = "none";
-
-  function updateStep(step, msg, done) {
-    const iconEl = document.getElementById(`ai-step-icon-${step}`);
-    const msgEl = document.getElementById(`ai-step-msg-${step}`);
-    const rowEl = document.getElementById(`ai-step-${step}`);
-    if (!iconEl) return;
-    if (msg.startsWith("✅")) {
-      iconEl.textContent = "✅";
-      if (rowEl) { rowEl.style.background = "#f0fdf4"; rowEl.style.borderColor = "#86efac"; }
-      if (msgEl) { msgEl.textContent = "Xong"; msgEl.style.color = "#16a34a"; }
-    } else if (msg.startsWith("⏳")) {
-      iconEl.innerHTML = '<span style="display:inline-block;animation:spin 1s linear infinite;">⏳</span>';
-      if (rowEl) { rowEl.style.background = "#fffbeb"; rowEl.style.borderColor = "#fcd34d"; }
-      if (msgEl) { msgEl.textContent = "Đang xử lý..."; msgEl.style.color = "#d97706"; }
-    } else if (msg.startsWith("❌")) {
-      iconEl.textContent = "❌";
-      if (rowEl) { rowEl.style.background = "#fef2f2"; rowEl.style.borderColor = "#fca5a5"; }
-      if (msgEl) { msgEl.textContent = msg; msgEl.style.color = "#dc2626"; }
-    }
-  }
-
-  try {
-    const res = await fetch("/api/booking/ai_generate_stream", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        input_dir: inputDir,
-        output_dir: outputDir,
-        target,
-        trip_info: editedTripInfo,
-        project_id: getProjectId(),
-      }),
-    });
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let finalData = null;
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      // Parse SSE events from buffer
-      const lines = buffer.split("\n");
-      buffer = lines.pop(); // keep incomplete line in buffer
-
-      for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
-        try {
-          const evt = JSON.parse(line.slice(6));
-          const step = evt.step;
-          const msg = evt.msg;
-
-          if (step === -1) {
-            // Error
-            aiBookingStatusEl.innerHTML += `<div style="color:#dc2626; margin-top:8px;">${msg}</div>`;
-            return;
-          }
-
-          updateStep(step, msg);
-
-          if (step === 4 && evt.data) {
-            finalData = evt.data;
-          }
-        } catch (e) { /* skip parse errors */ }
-      }
-    }
-
-    if (!finalData) {
-      aiBookingStatusEl.innerHTML += '<div style="color:#dc2626; margin-top:8px;">❌ Không nhận được kết quả từ server</div>';
-      return;
-    }
-
-    const data = finalData;
-
-    // Update trip info panel
-    if (data.trip_info) {
-      tripInfoPanelEl.textContent = formatTripInfo(data.trip_info);
-    }
-
-    // Show AI reasoning
-    const reasoning = data.booking_data?.reasoning;
-    if (reasoning) {
-      aiReasoningEl.textContent = reasoning;
-      aiReasoningSectionEl.style.display = "block";
-    }
-
-    // Display hotel bookings with tabs
-    if (isHotelTarget || target === "both") {
-      renderHotelTabs(data.hotel_htmls || []);
-      setBookingPart("hotel");
-    }
-
-    // Display flight booking
-    if (isFlightTarget || target === "both") {
-      flightBookingResultEl.srcdoc = data.flight_html || "<p>Không có kết quả.</p>";
-      if (data.flight_html) {
-        exportFlightPdfBtn.style.display = "inline-block";
-      }
-      setBookingPart("flight");
-    }
-    syncCombinedPreviews();
-
-    aiBookingStatusEl.innerHTML += `<div style="color:#16a34a; font-weight:600; margin-top:8px;">
-      ${data.used_cache
-        ? "✅ Hoàn thành! (dùng cache - không tốn token)"
-        : isHotelTarget
-          ? "✅ Hoàn thành! AI đã tạo booking khách sạn."
-          : isFlightTarget
-            ? "✅ Hoàn thành! AI đã tạo booking máy bay."
-            : "✅ Hoàn thành! AI đã tạo booking thành công."}
-    </div>`;
-    // Refresh DB booking status for itinerary section
-    checkDbBookingStatus();
-  } catch (error) {
-    aiBookingStatusEl.innerHTML += `<div style="color:#dc2626; margin-top:8px;">❌ Lỗi: ${error.message}</div>`;
-    if (isHotelTarget || target === "both") {
-      hotelBookingResultEl.srcdoc = `<p>Lỗi: ${error.message}</p>`;
-    }
-    if (isFlightTarget || target === "both") {
-      flightBookingResultEl.srcdoc = `<p>Lỗi: ${error.message}</p>`;
-    }
-    syncCombinedPreviews();
-  } finally {
-    if (activeBtn) activeBtn.textContent = originalBtnText;
-    if (runAIBookingHotelBtn) runAIBookingHotelBtn.disabled = false;
-    if (runAIBookingFlightBtn) runAIBookingFlightBtn.disabled = false;
-    // Mutual unlock: re-enable SerpAPI buttons
-    if (serpHotelSearchBtn) { serpHotelSearchBtn.disabled = false; serpHotelSearchBtn.style.opacity = ''; }
-    if (serpHotelGenerateBtn) { serpHotelGenerateBtn.disabled = false; serpHotelGenerateBtn.style.opacity = ''; }
-    if (serpHotelGenerateStatusEl && serpHotelGenerateStatusEl.textContent.includes('Đang chờ')) serpHotelGenerateStatusEl.innerHTML = '';
   }
 }
 

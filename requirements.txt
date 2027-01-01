@@ -19,3 +19,4 @@ tiktoken
 flask-cors
 google-api-python-client
 google-auth
+pyHanko

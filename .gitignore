@@ -1,0 +1,70 @@
+# ===== SECRETS (QUAN TRỌNG - KHÔNG BAO GIỜ PUSH) =====
+.env
+*.key
+*.pem
+credentials.json
+client_secret.json
+token.json
+sync/_state.json
+
+# ===== Python =====
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ===== Virtual environments =====
+myenv/
+venv/
+.venv/
+env/
+
+# ===== Runtime data (all under storage/) =====
+# Upload & processing
+splitter_uploads/
+storage/splitter/
+storage/scan_splitter/
+storage/translation/html/
+storage/translation/output/
+storage/workspace/
+storage/archive/
+storage/output/
+storage/input/
+storage/uploads/
+# NOTE: storage/translation/templates/ is tracked (source assets needed for the app)
+
+# ===== Database =====
+visa_app.db
+*.db
+
+# ===== AI/Tools local index =====
+.gitnexus/
+.brain/
+
+# ===== Editor & OS =====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+Thumbs.db
+.DS_Store
+
+# ===== Logs =====
+*.log
+logs/
+.brain/session.json
+# ===== Local tooling =====
+.venv/
+.uv-cache/
+
+# ===== Generated customer output / real letters (never commit) =====
+australia_forms/output/*
+!australia_forms/output/.gitkeep
+canada_forms/output/*
+!canada_forms/output/.gitkeep
+docs/samples/
+booking/input/

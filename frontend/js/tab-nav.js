@@ -9,11 +9,9 @@ function setActiveTab(tab) {
     outputsSection, translateSection, classifierSection, pdfSection, editpdfSection];
   const aisplitterSection = document.getElementById("aisplitterSection");
   const precheckSection = document.getElementById("precheckSection");
-  const insSection = document.getElementById("insuranceSection");
   const compressSection = document.getElementById("compressSection");
   if (aisplitterSection) allSections.push(aisplitterSection);
   if (precheckSection) allSections.push(precheckSection);
-  if (insSection) allSections.push(insSection);
   if (compressSection) allSections.push(compressSection);
   allSections.forEach((s) => { if (s) s.classList.add("hidden"); });
 
@@ -27,14 +25,13 @@ function setActiveTab(tab) {
     // Users populate this section via extraction or manual input.
   } else if (tab === "booking") {
     bookingSection.classList.remove("hidden");
-    setBookingPart("flight");
-    loadLatestBooking();
+    setBookingMode("flight");
+    loadSavedSelection();
     loadLatestTripInfo();
     loadFilteredFiles();
   } else if (tab === "outputs") {
     outputsSection.classList.remove("hidden");
     loadLatestItinerary().then(syncCombinedPreviews);
-    loadLatestBooking().then(syncCombinedPreviews);
     syncCombinedPreviews();
   } else if (tab === "translate") {
     if (translateSection) translateSection.classList.remove("hidden");
@@ -53,8 +50,6 @@ function setActiveTab(tab) {
   } else if (tab === "editpdf") {
     if (editpdfSection) editpdfSection.classList.remove("hidden");
     initEditPdfUI();
-  } else if (tab === "insurance") {
-    if (insSection) insSection.classList.remove("hidden");
   } else if (tab === "compress") {
     if (compressSection) compressSection.classList.remove("hidden");
     if (typeof initCompressToolsSection === "function") initCompressToolsSection();

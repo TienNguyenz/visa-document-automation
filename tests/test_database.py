@@ -114,22 +114,17 @@ class TestBooking:
     def test_save_and_get_booking(self):
         project = db.create_project("Booking Test")
         booking_data = {"hotel": "Marriott", "city": "Tokyo"}
-        hotel_htmls = ["<div>Hotel 1</div>", "<div>Hotel 2</div>"]
-        flight_html = "<div>Flight VN123</div>"
 
-        db.save_booking(project["id"], booking_data, hotel_htmls, flight_html, "AI reasoning")
+        db.save_booking(project["id"], booking_data)
 
         result = db.get_latest_booking(project["id"])
         assert result is not None
         assert result["booking_data"]["hotel"] == "Marriott"
-        assert len(result["hotel_htmls"]) == 2
-        assert "VN123" in result["flight_html"]
-        assert result["reasoning"] == "AI reasoning"
 
     def test_save_booking_replaces_previous(self):
         project = db.create_project("Replace Test")
-        db.save_booking(project["id"], {"v": 1}, ["h1"], "f1")
-        db.save_booking(project["id"], {"v": 2}, ["h2"], "f2")
+        db.save_booking(project["id"], {"v": 1})
+        db.save_booking(project["id"], {"v": 2})
 
         result = db.get_latest_booking(project["id"])
         assert result["booking_data"]["v"] == 2
@@ -221,7 +216,7 @@ class TestClearProjectData:
 
         # Add data
         db.save_trip_info(pid, {"test": True})
-        db.save_booking(pid, {"hotel": "test"}, ["<h>"], "<f>")
+        db.save_booking(pid, {"hotel": "test"})
         db.save_letter_state(pid, step_ingest=True)
 
         # Clear

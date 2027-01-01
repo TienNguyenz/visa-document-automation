@@ -160,14 +160,6 @@ h3 {
   overflow-x: auto;
 }
 
-.booking-frame {
-  width: 100%;
-  min-height: 600px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-}
-
 .tab-btn {
   background: transparent;
   color: var(--text-muted);
@@ -553,48 +545,6 @@ button:disabled {
   background: var(--bg-input);
 }
 
-.booking-frame {
-  width: 100%;
-  min-height: 200px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: #e5e7eb;
-  overflow: hidden;
-}
-
-/* ===== BOOKING TABS ===== */
-.booking-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.hotel-tab-btn {
-  padding: 8px 18px;
-  border: 1px solid var(--border-input);
-  border-radius: var(--radius-sm);
-  background: var(--bg-input);
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  font-family: var(--font);
-  transition: all var(--transition);
-}
-
-.hotel-tab-btn:hover {
-  background: var(--primary-ghost);
-  border-color: rgba(99, 102, 241, 0.3);
-  color: var(--text-accent);
-}
-
-.hotel-tab-btn.active {
-  background: var(--primary-subtle);
-  color: var(--text-accent);
-  border-color: rgba(99, 102, 241, 0.3);
-  box-shadow: none;
-}
-
 input[type="number"] {
   width: 100%;
 }
@@ -629,20 +579,6 @@ input[type="number"] {
   background: var(--success-hover);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
-}
-
-.export-btn-group {
-  display: flex;
-  gap: 8px;
-}
-
-.export-pdf-btn.export-all {
-  background: var(--primary);
-}
-
-.export-pdf-btn.export-all:hover {
-  background: var(--primary-dark);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
 }
 
 /* ===== TRANSLATE ===== */

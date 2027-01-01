@@ -216,17 +216,50 @@ class TestPipelineItineraryBlueprint:
 class TestBookingBlueprint:
     """Test booking endpoints."""
 
-    def test_get_booking_latest(self, client):
-        resp = client.get("/api/booking/latest?project_id=99999")
-        assert resp.status_code in (200, 404)
-
     def test_get_booking_trip_latest(self, client):
         resp = client.get("/api/booking/trip/latest?project_id=99999")
         assert resp.status_code in (200, 404)
 
-    def test_get_destinations(self, client):
-        resp = client.get("/api/booking/destinations")
+    def test_selection_requires_project(self, client):
+        resp = client.post("/api/booking/selection", json={"flights": []})
+        assert resp.status_code == 400
+
+    def test_selection_keeps_other_list(self, client):
+        flight = {"flights": [{
+            "airline": "Test Air", "flight_number": "TA 1",
+            "departure_airport": {"id": "HAN", "name": "Hanoi", "time": "2026-05-14 09:00"},
+            "arrival_airport": {"id": "SYD", "name": "Sydney", "time": "2026-05-14 21:00"},
+        }]}
+        hotel = {"name": "Test Hotel", "city": "Sydney", "check_in": "2026-05-14", "check_out": "2026-05-16", "nights": 2}
+        pid = client.post("/api/projects", json={"name": "Selection"}).get_json()["id"]
+        client.post("/api/booking/selection", json={"project_id": pid, "flights": [flight]})
+        client.post("/api/booking/selection", json={"project_id": pid, "hotels": [hotel]})
+
+        data = client.get(f"/api/booking/selection?project_id={pid}").get_json()
+        assert data == {"flights": [flight], "hotels": [hotel]}
+
+    def test_itinerary_uses_selection_as_not_booked(self, client, monkeypatch, tmp_path):
+        import routes.pipeline_itinerary as it
+        seen = {}
+
+        def fake_writer(llm, flight_text, hotel_text, summary):
+            seen.update(flight=flight_text, hotel=hotel_text)
+            return "<html></html>"
+
+        monkeypatch.setattr(it, "ChatOpenAI", lambda **kw: None)
+        monkeypatch.setattr(it, "itinerary_writer", fake_writer)
+        pid = client.post("/api/projects", json={"name": "Itinerary"}).get_json()["id"]
+        client.post("/api/booking/selection", json={
+            "project_id": pid,
+            "flights": [{"flights": [{"airline": "Test Air", "flight_number": "TA 1"}]}],
+            "hotels": [{"name": "Test Hotel", "city": "Sydney"}],
+        })
+        resp = client.post("/api/itinerary/run", json={
+            "from_db": True, "project_id": pid, "output": str(tmp_path / "out" / "itinerary.html"),
+        })
         assert resp.status_code == 200
+        assert "TA 1" in seen["flight"] and "NOT booked" in seen["flight"]
+        assert "Test Hotel" in seen["hotel"] and "NOT booked" in seen["hotel"]
 
 
 # ══════════════════════════════════════════════════════════════

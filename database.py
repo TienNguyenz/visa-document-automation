@@ -59,10 +59,7 @@ class Booking(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
-    booking_data = Column(Text, nullable=False)  # JSON: AI selections + reasoning
-    hotel_htmls = Column(Text, nullable=False)   # JSON array of HTML strings
-    flight_html = Column(Text, nullable=False)
-    reasoning = Column(Text, default="")
+    booking_data = Column(Text, nullable=False)  # JSON: flight/hotel search results the user picked
     version = Column(Integer, default=1)
     created_at = Column(DateTime, default=func.now())
 
@@ -277,8 +274,7 @@ def get_latest_trip_info(project_id: int) -> Optional[Dict[str, Any]]:
 
 # ==================== BOOKINGS ====================
 
-def save_booking(project_id: int, booking_data: Dict, hotel_htmls: List[str],
-                 flight_html: str, reasoning: str = "") -> Dict[str, Any]:
+def save_booking(project_id: int, booking_data: Dict) -> Dict[str, Any]:
     session = get_session()
     try:
         # Delete previous bookings for this project (replace with new)
@@ -287,9 +283,6 @@ def save_booking(project_id: int, booking_data: Dict, hotel_htmls: List[str],
         booking = Booking(
             project_id=project_id,
             booking_data=json.dumps(booking_data, ensure_ascii=False),
-            hotel_htmls=json.dumps(hotel_htmls, ensure_ascii=False),
-            flight_html=flight_html,
-            reasoning=reasoning,
             version=1,
         )
         session.add(booking)
@@ -313,9 +306,6 @@ def get_latest_booking(project_id: int) -> Optional[Dict[str, Any]]:
             "id": booking.id,
             "version": booking.version,
             "booking_data": json.loads(booking.booking_data),
-            "hotel_htmls": json.loads(booking.hotel_htmls),
-            "flight_html": booking.flight_html,
-            "reasoning": booking.reasoning,
             "created_at": booking.created_at.isoformat() if booking.created_at else None,
         }
     finally:

@@ -61,7 +61,7 @@ def detect_country(folder_name: str, rules: dict) -> str | None:
     """
     Extract country code from a folder name.
 
-    Folder format: ``UC - NGUYEN VAN A - NHAN``
+    Folder format: ``UC - CHU AN CO BINH - SALE``
     The first segment before the first dash is the country token.
     Returns the country key (e.g. ``"UC"``, ``"CANADA"``, ``"MY"``)
     or *None* if unrecognised.
@@ -151,7 +151,7 @@ def validate_folder(
     ----------
     folder_name : str
         The Google Drive folder name, e.g.
-        ``"UC - NGUYEN VAN A - NHAN - DONE"``
+        ``"UC - CHU AN CO BINH - SALE - DONE"``
     filenames : list[str]
         List of file names inside the folder.
     rules : dict, optional
@@ -244,7 +244,7 @@ def validate_folder(
 def _extract_person_from_filename(filename: str, rules: dict) -> tuple[str | None, str | None]:
     """
     Extract (doc_category, person_name) from a filename like
-    ``CO_CHINH_BIRTH_CERTIFICATE.pdf`` or ``Passport Nguyen Van A.pdf``.
+    ``CO_BINH_BIRTH_CERTIFICATE.pdf`` or ``Passport Chu An.pdf``.
 
     Naming convention: ``[PERSON]_[DOC_TYPE].ext``
     The document type appears at the END of the filename.
@@ -281,7 +281,7 @@ def _extract_person_from_filename(filename: str, rules: dict) -> tuple[str | Non
                     best_alias_norm = alias_norm
                 continue
 
-            # Strategy 2: Alias at the START of the stem (Vietnamese: "passport chu hiep")
+            # Strategy 2: Alias at the START of the stem (Vietnamese: "passport chu an")
             if stem_norm.startswith(alias_norm):
                 if len(alias_norm) > best_alias_len:
                     best_alias_len = len(alias_norm)
@@ -336,7 +336,7 @@ def validate_folder_smart(
 
     Strategy:
     1. Classify each file to get its document category.
-    2. Group files by person prefix (e.g. CO_CHINH_*, BAC_HIEP_*).
+    2. Group files by person prefix (e.g. CO_BINH_*, BAC_AN_*).
     3. Check each person has all required document categories.
 
     Uses zero-cost string normalisation (no AI tokens).
@@ -406,7 +406,7 @@ def validate_folder_smart(
                     for sat_cat in crule.get("satisfies", []):
                         all_cats.add(sat_cat)
 
-    # Step 2: Merge similar person names (e.g. "co chinh" and "co chinh 1")
+    # Step 2: Merge similar person names (e.g. "co binh" and "co binh 1")
     person_cats = _merge_similar_persons(person_cats)
 
     # Step 3: If no distinct persons detected, do flat validation
@@ -520,10 +520,10 @@ def _extract_person_prefix(filename: str, rules: dict) -> str | None:
     """
     Extract person name from a filename using the PERSON_DOCTYPE naming convention.
 
-    For English-named files (e.g. CO_CHINH_BIRTH_CERTIFICATE.pdf):
+    For English-named files (e.g. CO_BINH_BIRTH_CERTIFICATE.pdf):
       → Match the longest alias at the end, everything before is the person.
 
-    For Vietnamese-named files (e.g. "Sao kê bác Hiệp.pdf"):
+    For Vietnamese-named files (e.g. "Sao kê bác An.pdf"):
       → Match alias anywhere, take remaining as person.
     """
     stem = Path(filename).stem
@@ -550,7 +550,7 @@ def _extract_person_prefix(filename: str, rules: dict) -> str | None:
                 best_alias_len = len(alias_norm)
                 best_cat_alias = alias_norm
                 match_position = "end"
-            # Also try START match (Vietnamese: "passport chu hiep")
+            # Also try START match (Vietnamese: "passport chu an")
             elif stem_norm.startswith(alias_norm) and len(alias_norm) > best_alias_len:
                 best_alias_len = len(alias_norm)
                 best_cat_alias = alias_norm
@@ -679,10 +679,10 @@ def extract_base_name(folder_name: str) -> str:
     """
     Strip emoji prefixes AND status suffixes from a folder name to get the clean base.
 
-    ``"UC - NGUYEN VAN A - NHAN - DONE"``  →  ``"UC - NGUYEN VAN A - NHAN"``
-    ``"🚨 UC - NGUYEN VAN A - NHAN - THIẾU (Passport)"``  →  ``"UC - NGUYEN VAN A - NHAN"``
-    ``"✅ UC - NGUYEN VAN A - NHAN - Chờ IT dịch"``  →  ``"UC - NGUYEN VAN A - NHAN"``
-    ``"🚨 UC - NGUYEN VAN A - NHAN - DONE"``  →  ``"UC - NGUYEN VAN A - NHAN"``
+    ``"UC - CHU AN - SALE - DONE"``  →  ``"UC - CHU AN - SALE"``
+    ``"🚨 UC - CHU AN - SALE - THIẾU (Passport)"``  →  ``"UC - CHU AN - SALE"``
+    ``"✅ UC - CHU AN - SALE - Chờ IT dịch"``  →  ``"UC - CHU AN - SALE"``
+    ``"🚨 UC - CHU AN - SALE - DONE"``  →  ``"UC - CHU AN - SALE"``
     """
     name = folder_name.strip()
 
@@ -742,7 +742,7 @@ if __name__ == "__main__":
     # Test normalisation
     print("=== Normalize Tests ===")
     print(f"  normalize('So Do nam 2023.pdf') -> '{normalize('So Do nam 2023.pdf')}'")
-    print(f"  normalize('LAND cua chu Hiep')  -> '{normalize('LAND cua chu Hiep')}'")
+    print(f"  normalize('LAND cua chu An')  -> '{normalize('LAND cua chu An')}'")
     print(f"  normalize('passport_scan.jpg')  -> '{normalize('passport_scan.jpg')}'")
 
     # Test file classification
@@ -762,7 +762,7 @@ if __name__ == "__main__":
     # Test folder validation (AUS - Full)
     print("\n=== Validation Test (AUS - Full) ===")
     result = validate_folder(
-        "UC - NGUYEN VAN A - NHAN - DONE",
+        "UC - NGUYEN VAN A - SALE - DONE",
         ["to_khai.docx", "passport.pdf", "cccd.jpg", "so_do_nha.pdf"],
         rules,
     )
@@ -771,7 +771,7 @@ if __name__ == "__main__":
     # Test folder validation (AUS - Missing Passport)
     print("\n=== Validation Test (AUS - Missing Passport) ===")
     result = validate_folder(
-        "UC - NGUYEN VAN A - NHAN - DONE",
+        "UC - NGUYEN VAN A - SALE - DONE",
         ["to_khai.docx", "cccd.jpg", "so_do_nha.pdf"],
         rules,
     )
@@ -781,7 +781,7 @@ if __name__ == "__main__":
     # Test conditional rule (Employment contract without leave)
     print("\n=== Validation Test (Employment Contract without Leave) ===")
     result = validate_folder(
-        "UC - NGUYEN VAN A - NHAN - DONE",
+        "UC - NGUYEN VAN A - SALE - DONE",
         ["to_khai.docx", "passport.pdf", "cccd.jpg", "bank.pdf", "hop_dong_ld.pdf"],
         rules,
     )

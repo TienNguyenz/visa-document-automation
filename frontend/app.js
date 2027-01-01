@@ -91,17 +91,16 @@ if (bookingSourcePdfEl) bookingSourcePdfEl.addEventListener("change", updateBook
 async function checkDbBookingStatus() {
   const pid = getProjectId();
   if (!pid) {
-    dbBookingStatusEl.innerHTML = '<span style="color:#d97706;">⚠️ Chưa có project. Hãy tạo booking AI trước.</span>';
+    dbBookingStatusEl.innerHTML = '<span style="color:#d97706;">⚠️ Chưa chọn hồ sơ. Hãy chọn hồ sơ rồi lưu chuyến bay & khách sạn trước.</span>';
     return;
   }
   try {
-    const res = await fetch(`/api/booking/latest_html?project_id=${pid}`);
+    const res = await fetch(`/api/booking/selection?project_id=${pid}`);
     const data = await res.json();
-    if (data.has_booking) {
-      const hotelCount = (data.hotel_htmls || []).length;
-      dbBookingStatusEl.innerHTML = `<span style="color:#16a34a;">✅ Có booking trong DB: ${hotelCount} khách sạn + 1 vé máy bay</span>`;
+    if (data.flights.length || data.hotels.length) {
+      dbBookingStatusEl.innerHTML = `<span style="color:#16a34a;">✅ Đã lưu: ${data.flights.length} chuyến bay + ${data.hotels.length} khách sạn (kết quả tìm kiếm)</span>`;
     } else {
-      dbBookingStatusEl.innerHTML = '<span style="color:#d97706;">⚠️ Chưa có booking trong DB. Hãy tạo booking AI trước.</span>';
+      dbBookingStatusEl.innerHTML = '<span style="color:#d97706;">⚠️ Chưa lưu chuyến bay / khách sạn nào. Hãy tìm và lưu lựa chọn trước.</span>';
     }
   } catch (e) {
     dbBookingStatusEl.innerHTML = '<span style="color:#dc2626;">❌ Lỗi kiểm tra DB</span>';
@@ -204,18 +203,9 @@ const pdfSection = document.getElementById("pdfSection");
 const editpdfSection = document.getElementById("editpdfSection");
 
 // Booking elements
-const guestNameEl = document.getElementById("guestName");
-const startDateEl = document.getElementById("startDate");
-const destinationEl = document.getElementById("destination");
-const numDaysEl = document.getElementById("numDays");
-const originAirportEl = document.getElementById("originAirport");
-const bookingOutputEl = document.getElementById("bookingOutput");
-const runBookingBtn = document.getElementById("runBookingBtn");
-const hotelBookingTabsEl = document.getElementById("hotelBookingTabs");
-const hotelBookingResultEl = document.getElementById("hotelBookingResult");
-const flightBookingResultEl = document.getElementById("flightBookingResult");
+const savedSelectionEl = document.getElementById("savedSelection");
 
-// AI Booking elements
+// Trip info elements
 const extractTripBtn = document.getElementById("extractTripBtn");
 const saveTripInfoBtn = document.getElementById("saveTripInfoBtn");
 const tripInfoPanelEl = document.getElementById("tripInfoPanel");
@@ -225,7 +215,6 @@ const tripCitiesPlanEl = document.getElementById("tripCitiesPlan");
 const tripTravelStartDateEl = document.getElementById("tripTravelStartDate");
 const tripTravelEndDateEl = document.getElementById("tripTravelEndDate");
 const tripNumNightsEl = document.getElementById("tripNumNights");
-const tripNumRoomsEl = document.getElementById("tripNumRooms");
 const tripOriginCityEl = document.getElementById("tripOriginCity");
 const tripOriginAirportEl = document.getElementById("tripOriginAirport");
 const tripReturnPointEl = document.getElementById("tripReturnPoint");
@@ -238,21 +227,9 @@ const bookingModeHotelBtn = document.getElementById("bookingModeHotelBtn");
 const bookingModeFlightBtn = document.getElementById("bookingModeFlightBtn");
 const bookingHotelPageEl = document.getElementById("bookingHotelPage");
 const bookingFlightPageEl = document.getElementById("bookingFlightPage");
-const manualBookingOverrideSectionEl = document.getElementById("manualBookingOverrideSection");
-const runAIBookingHotelBtn = document.getElementById("runAIBookingHotelBtn");
-const runAIBookingFlightBtn = document.getElementById("runAIBookingFlightBtn");
-const showHotelPartBtn = document.getElementById("showHotelPartBtn");
-const showFlightPartBtn = document.getElementById("showFlightPartBtn");
-const hotelBookingPartEl = document.getElementById("hotelBookingPart");
-const flightBookingPartEl = document.getElementById("flightBookingPart");
-const bookingOutputAIEl = document.getElementById("bookingOutputAI");
-const aiBookingStatusEl = document.getElementById("aiBookingStatus");
-const aiReasoningSectionEl = document.getElementById("aiReasoningSection");
-const aiReasoningEl = document.getElementById("aiReasoning");
 
 // SerpAPI Flight Search elements
 const serpFlightTypeEl = document.getElementById("serpFlightType");
-const serpFlightTemplateEl = document.getElementById("serpFlightTemplate");
 const serpDepartureIdEl = document.getElementById("serpDepartureId");
 const serpArrivalIdEl = document.getElementById("serpArrivalId");
 const serpOutboundDateEl = document.getElementById("serpOutboundDate");
@@ -269,13 +246,10 @@ const serpSearchBtn = document.getElementById("serpSearchBtn");
 const serpSearchStatusEl = document.getElementById("serpSearchStatus");
 const serpOutboundResultsEl = document.getElementById("serpOutboundResults");
 const serpReturnResultsEl = document.getElementById("serpReturnResults");
-const serpGenerateAreaEl = document.getElementById("serpGenerateArea");
-const serpContactNameEl = document.getElementById("serpContactName");
-const serpContactEmailEl = document.getElementById("serpContactEmail");
-const serpContactPhoneEl = document.getElementById("serpContactPhone");
+const serpFlightSaveAreaEl = document.getElementById("serpFlightSaveArea");
 const serpPassengerNamesEl = document.getElementById("serpPassengerNames");
-const serpGenerateBtn = document.getElementById("serpGenerateBtn");
-const serpGenerateStatusEl = document.getElementById("serpGenerateStatus");
+const serpFlightSaveBtn = document.getElementById("serpFlightSaveBtn");
+const serpFlightSaveStatusEl = document.getElementById("serpFlightSaveStatus");
 
 // SerpAPI Hotel Search elements
 const serpHotelSearchBtn = document.getElementById("serpHotelSearchBtn");
@@ -284,22 +258,14 @@ const serpHotelChildrenEl = document.getElementById("serpHotelChildren");
 const serpHotelCurrencyEl = document.getElementById("serpHotelCurrency");
 const serpHotelSearchStatusEl = document.getElementById("serpHotelSearchStatus");
 const serpHotelResultsEl = document.getElementById("serpHotelResults");
-const serpHotelGenerateAreaEl = document.getElementById("serpHotelGenerateArea");
-const serpHotelGenerateBtn = document.getElementById("serpHotelGenerateBtn");
-const serpHotelGenerateStatusEl = document.getElementById("serpHotelGenerateStatus");
+const serpHotelSaveAreaEl = document.getElementById("serpHotelSaveArea");
+const serpHotelSaveBtn = document.getElementById("serpHotelSaveBtn");
+const serpHotelSaveStatusEl = document.getElementById("serpHotelSaveStatus");
 let serpSelectedHotels = {}; // cityIndex -> selected property
 
 // PDF Export buttons
-const exportHotelPdfBtn = document.getElementById("exportHotelPdfBtn");
-const exportFlightPdfBtn = document.getElementById("exportFlightPdfBtn");
-const exportAllHotelPdfBtn = document.getElementById("exportAllHotelPdfBtn");
 const exportCombinedItineraryPdfBtn = document.getElementById("exportCombinedItineraryPdfBtn");
-const exportCombinedFlightPdfBtn = document.getElementById("exportCombinedFlightPdfBtn");
-const exportCombinedHotelPdfBtn = document.getElementById("exportCombinedHotelPdfBtn");
-const exportCombinedAllPdfBtn = document.getElementById("exportCombinedAllPdfBtn");
 const combinedItineraryResultEl = document.getElementById("combinedItineraryResult");
-const combinedFlightBookingResultEl = document.getElementById("combinedFlightBookingResult");
-const combinedHotelBookingResultEl = document.getElementById("combinedHotelBookingResult");
 const classifierInputDirEl = document.getElementById("classifierInputDir");
 const classifierOutputDirEl = document.getElementById("classifierOutputDir");
 const loadClassifierFilesBtn = document.getElementById("loadClassifierFilesBtn");
@@ -365,7 +331,6 @@ const workspaceCompleteInfoEl = document.getElementById("workspaceCompleteInfo")
 const markCompleteBtn = document.getElementById("markCompleteBtn");
 
 let cachedFiles = [];
-let hotelHtmls = [];
 let writerContextCache = "";
 let letterV2StyleProfileCache = null;
 let activeStepLog = null;

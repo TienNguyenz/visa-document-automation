@@ -8,12 +8,10 @@ if (loadStepsBtn) loadStepsBtn.addEventListener("click", loadSteps);
 if (runItineraryBtn) runItineraryBtn.addEventListener("click", runItinerary);
 if (runAllBtn) runAllBtn.addEventListener("click", runAll);
 if (saveItineraryContextBtn) saveItineraryContextBtn.addEventListener("click", saveItineraryContext);
-if (runBookingBtn) runBookingBtn.addEventListener("click", runBookingGeneration);
 if (extractTripBtn) extractTripBtn.addEventListener("click", extractTripInfo);
 if (saveTripInfoBtn) saveTripInfoBtn.addEventListener("click", saveTripInfo);
 if (analyzeSampleV2Btn) analyzeSampleV2Btn.addEventListener("click", analyzeSampleLetterV2);
 if (generateLetterV2Btn) generateLetterV2Btn.addEventListener("click", generateLetterV2);
-if (runAIBookingHotelBtn) runAIBookingHotelBtn.addEventListener("click", () => runAIBooking("hotel"));
 if (bookingModeHotelBtn) bookingModeHotelBtn.addEventListener("click", () => setBookingMode("hotel"));
 if (bookingModeFlightBtn) bookingModeFlightBtn.addEventListener("click", () => setBookingMode("flight"));
 if (loadClassifierFilesBtn) loadClassifierFilesBtn.addEventListener("click", loadClassifierFiles);
@@ -98,14 +96,6 @@ function printIframeAsPdf(iframeEl, title) {
   }, 800);
 }
 
-if (exportHotelPdfBtn) exportHotelPdfBtn.addEventListener("click", () => {
-  printIframeAsPdf(hotelBookingResultEl, "Hotel Booking");
-});
-
-if (exportFlightPdfBtn) exportFlightPdfBtn.addEventListener("click", () => {
-  printIframeAsPdf(flightBookingResultEl, "Flight Booking");
-});
-
 if (exportItineraryPdfBtn) exportItineraryPdfBtn.addEventListener("click", () => {
   printIframeAsPdf(itineraryResultEl, "Travel Itinerary");
 });
@@ -113,304 +103,6 @@ if (exportItineraryPdfBtn) exportItineraryPdfBtn.addEventListener("click", () =>
 if (exportCombinedItineraryPdfBtn) exportCombinedItineraryPdfBtn.addEventListener("click", () => {
   printIframeAsPdf(combinedItineraryResultEl, "Travel Itinerary");
 });
-
-if (exportCombinedFlightPdfBtn) exportCombinedFlightPdfBtn.addEventListener("click", () => {
-  printIframeAsPdf(combinedFlightBookingResultEl, "Flight Booking");
-});
-
-if (exportCombinedHotelPdfBtn) exportCombinedHotelPdfBtn.addEventListener("click", () => {
-  printIframeAsPdf(combinedHotelBookingResultEl, "Hotel Booking");
-});
-
-function buildCombinedHotelsHtml(htmls, autoPrint = false) {
-  // Extract <style> blocks from HTML string
-  const extractStyles = (html) => {
-    const styles = [];
-    const regex = /<style[^>]*>([\s\S]*?)<\/style>/gi;
-    let match;
-    while ((match = regex.exec(html)) !== null) {
-      styles.push(match[1]);
-    }
-    return styles.join("\n");
-  };
-
-  // Extract <body> content from HTML string
-  const extractBody = (html) => {
-    const match = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-    return match ? match[1] : html;
-  };
-
-  // Scope CSS: prefix every selector with .hotel-N to avoid conflicts
-  const scopeStyles = (css, scopeClass) => {
-    let remaining = css;
-
-    // Process @media blocks
-    const mediaRegex = /@media\s+[^{]+\{([\s\S]*?\})\s*\}/g;
-    let mediaMatch;
-    const mediaBlocks = [];
-    while ((mediaMatch = mediaRegex.exec(css)) !== null) {
-      const inner = mediaMatch[1];
-      const scoped = inner.replace(/([^{}@]+)\{([^{}]+)\}/g, (m, sel, body) => {
-        const scopedSel = sel.split(',').map(s => {
-          s = s.trim();
-          if (!s || s.startsWith('@')) return s;
-          if (s === 'body' || s === 'html') return '.' + scopeClass;
-          return '.' + scopeClass + ' ' + s;
-        }).join(', ');
-        return scopedSel + '{' + body + '}';
-      });
-      mediaBlocks.push(mediaMatch[0].replace(mediaMatch[1], scoped));
-    }
-
-    // Remove @media from remaining
-    remaining = remaining.replace(mediaRegex, '');
-
-    // Scope remaining rules
-    const scoped = remaining.replace(/([^{}@]+)\{([^{}]+)\}/g, (m, sel, body) => {
-      const scopedSel = sel.split(',').map(s => {
-        s = s.trim();
-        if (!s || s.startsWith('@') || s.startsWith('/*')) return s;
-        if (s === 'body' || s === 'html') return '.' + scopeClass;
-        return '.' + scopeClass + ' ' + s;
-      }).join(', ');
-      return scopedSel + '{' + body + '}';
-    });
-
-    return scoped + '\n' + mediaBlocks.join('\n');
-  };
-
-  let allStyles = '';
-  let allSections = '';
-
-  (htmls || []).forEach((html, i) => {
-    const scopeClass = 'hotel-' + i;
-    const styles = extractStyles(html);
-    const body = extractBody(html);
-
-    allStyles += `
-      /* Hotel ${i} styles */
-      ${scopeStyles(styles, scopeClass)}
-      .${scopeClass} .a4, .${scopeClass} .a4-page {
-        min-height: auto !important;
-        height: auto !important;
-        page-break-after: auto !important;
-      }
-    `;
-
-    const pageBreak = i > 0 ? 'page-break-before: always;' : '';
-    allSections += `<div class="hotel-section ${scopeClass}" style="${pageBreak}">${body}</div>\n`;
-  });
-
-  const printScript = autoPrint ? `
-    window.onload = function() {
-      setTimeout(function() { window.print(); }, 400);
-    };` : '';
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Hotel Bookings</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    ${autoPrint
-      ? `body { background: #fff; margin: 0; padding: 0; }`
-      : `body { background: #e5e7eb; margin: 0; padding: 20px 0; }`
-    }
-    @media print {
-      @page { size: A4; margin: 10mm; }
-      body { background: #fff !important; padding: 0 !important; }
-      .hotel-section { box-shadow: none !important; margin: 0 !important; }
-    }
-    ${!autoPrint ? `
-    .hotel-section {
-      background: #fff;
-      max-width: 800px;
-      margin: 20px auto;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.15);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-    ` : ''}
-    ${allStyles}
-  </style>
-</head>
-<body>
-  ${allSections}
-  <script>${printScript}<\/script>
-</body>
-</html>`;
-}
-
-// Export ALL hotel bookings as one PDF with page breaks
-function printAllHotelsAsPdf() {
-  if (!hotelHtmls || hotelHtmls.length === 0) {
-    alert("Chưa có booking khách sạn để xuất.");
-    return;
-  }
-
-  const printWin = window.open("", "_blank");
-  if (!printWin) {
-    alert("Trình duyệt đã chặn cửa sổ popup. Vui lòng cho phép popup rồi thử lại.");
-    return;
-  }
-
-  const combinedHtml = buildCombinedHotelsHtml(hotelHtmls, true);
-
-  printWin.document.open();
-  printWin.document.write(combinedHtml);
-  printWin.document.close();
-}
-
-function printCombinedPackagePdf() {
-  // Read from ORIGINAL individual result iframes (not combined preview)
-  const itineraryDoc =
-    itineraryResultEl?.contentDocument ||
-    itineraryResultEl?.contentWindow?.document;
-  const flightDoc =
-    flightBookingResultEl?.contentDocument ||
-    flightBookingResultEl?.contentWindow?.document;
-
-  const hasItinerary = itineraryDoc?.body?.innerHTML?.trim();
-  const hasFlight = flightDoc?.body?.innerHTML?.trim();
-  const hasHotel = hotelHtmls && hotelHtmls.length > 0;
-
-  if (!hasItinerary || !hasFlight || !hasHotel) {
-    alert("Cần đủ 3 nội dung: lịch trình, booking máy bay, booking khách sạn.");
-    return;
-  }
-
-  const printWin = window.open("", "_blank");
-  if (!printWin) {
-    alert("Trình duyệt đã chặn cửa sổ popup. Vui lòng cho phép popup rồi thử lại.");
-    return;
-  }
-
-  // Extract <style> blocks from HTML string
-  const extractStyles = (html) => {
-    const styles = [];
-    const regex = /<style[^>]*>([\s\S]*?)<\/style>/gi;
-    let match;
-    while ((match = regex.exec(html)) !== null) {
-      styles.push(match[1]);
-    }
-    return styles.join("\n");
-  };
-
-  // Extract <body> content from HTML string
-  const extractBody = (html) => {
-    const match = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-    return match ? match[1] : html;
-  };
-
-  // Get full HTML from iframe document
-  const getFullHtml = (doc) => {
-    return doc.documentElement?.outerHTML || doc.body?.innerHTML || "";
-  };
-
-  // Scope CSS: prefix every selector with .doc-N to avoid conflicts
-  const scopeStyles = (css, scopeClass) => {
-    // Remove @media blocks first, process them separately
-    let result = '';
-    let remaining = css;
-
-    // Process @media blocks
-    const mediaRegex = /@media\s+[^{]+\{([\s\S]*?\})\s*\}/g;
-    let mediaMatch;
-    const mediaBlocks = [];
-    while ((mediaMatch = mediaRegex.exec(css)) !== null) {
-      const inner = mediaMatch[1];
-      // Scope the inner rules
-      const scoped = inner.replace(/([^{}@]+)\{([^{}]+)\}/g, (m, sel, body) => {
-        const scopedSel = sel.split(',').map(s => {
-          s = s.trim();
-          if (!s || s.startsWith('@')) return s;
-          if (s === 'body' || s === 'html') return '.' + scopeClass;
-          return '.' + scopeClass + ' ' + s;
-        }).join(', ');
-        return scopedSel + '{' + body + '}';
-      });
-      mediaBlocks.push(mediaMatch[0].replace(mediaMatch[1], scoped));
-    }
-
-    // Remove @media from remaining
-    remaining = remaining.replace(mediaRegex, '');
-
-    // Scope remaining rules
-    const scoped = remaining.replace(/([^{}@]+)\{([^{}]+)\}/g, (m, sel, body) => {
-      const scopedSel = sel.split(',').map(s => {
-        s = s.trim();
-        if (!s || s.startsWith('@') || s.startsWith('/*')) return s;
-        if (s === 'body' || s === 'html') return '.' + scopeClass;
-        return '.' + scopeClass + ' ' + s;
-      }).join(', ');
-      return scopedSel + '{' + body + '}';
-    });
-
-    return scoped + '\n' + mediaBlocks.join('\n');
-  };
-
-  // Build sections from all documents
-  const docHtmls = [
-    getFullHtml(itineraryDoc),
-    getFullHtml(flightDoc),
-    ...hotelHtmls
-  ];
-
-  let allStyles = '';
-  let allSections = '';
-
-  docHtmls.forEach((html, i) => {
-    const scopeClass = 'doc-' + i;
-    const styles = extractStyles(html);
-    const body = extractBody(html);
-
-    // Scope the CSS and add print overrides
-    allStyles += `
-      /* Document ${i} styles */
-      ${scopeStyles(styles, scopeClass)}
-      .${scopeClass} .a4, .${scopeClass} .a4-page {
-        min-height: auto !important;
-        height: auto !important;
-        page-break-after: auto !important;
-      }
-    `;
-
-    const pageBreak = i > 0 ? 'page-break-before: always;' : '';
-    allSections += `<div class="${scopeClass}" style="${pageBreak}">${body}</div>\n`;
-  });
-
-  const combinedHtml = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Combined Package PDF</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { background: #fff; margin: 0; padding: 0; }
-    @media print {
-      @page { size: A4; margin: 10mm; }
-    }
-    ${allStyles}
-  </style>
-</head>
-<body>
-  ${allSections}
-</body>
-</html>`;
-
-  printWin.document.open();
-  printWin.document.write(combinedHtml);
-  printWin.document.close();
-
-  printWin.onload = () => {
-    setTimeout(() => { printWin.print(); }, 500);
-  };
-  setTimeout(() => { printWin.print(); }, 1000);
-}
-
-if (exportAllHotelPdfBtn) exportAllHotelPdfBtn.addEventListener("click", printAllHotelsAsPdf);
-if (exportCombinedAllPdfBtn) exportCombinedAllPdfBtn.addEventListener("click", printCombinedPackagePdf);
 
 if (stepsListEl) {
   stepsListEl.addEventListener("click", (event) => {
@@ -441,15 +133,6 @@ if (stepsListEl) {
     if (target && target.id === "writerContext") {
       writerContextCache = target.value || "";
     }
-  });
-}
-
-if (hotelBookingTabsEl) {
-  hotelBookingTabsEl.addEventListener("click", (event) => {
-    const btn = event.target.closest(".hotel-tab-btn");
-    if (!btn) return;
-    const index = parseInt(btn.dataset.index);
-    showHotelTab(index);
   });
 }
 
@@ -510,9 +193,8 @@ window.addEventListener("load", async () => {
 
   await safeAwait("fetchFiles", () => fetchFiles());
   await safeAwait("loadSteps", () => loadSteps());
-  await safeAwait("loadLatestBooking", () => loadLatestBooking());
+  await safeAwait("loadSavedSelection", () => loadSavedSelection());
   await safeAwait("loadLatestTripInfo", () => loadLatestTripInfo());
-  await safeAwait("loadDestinations", () => loadDestinations());
   await safeAwait("loadClassifierFiles", () => loadClassifierFiles());
   await safeAwait("initTranslationSection", () => initTranslationSection());
   await safeAwait("loadLatestLetterV2", () => loadLatestLetterV2());

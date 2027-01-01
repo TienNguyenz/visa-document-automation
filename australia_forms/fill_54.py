@@ -50,7 +50,7 @@ def _normalize_marital(value: str) -> str:
 
 def _normalize_date(value: str) -> str:
     """
-    Normalize date to DD-Mon-YYYY format (e.g. '10-Jun-1961').
+    Normalize date to DD-Mon-YYYY format (e.g. '15-Jan-1990').
     This is exactly 11 characters, matching the PDF's MaxLen=11.
     The template has /MK /BG white background to cover static '/' separators.
     """
@@ -66,7 +66,7 @@ def _normalize_date(value: str) -> str:
         # Output: DD-Mon-YYYY (exactly 11 chars, fits MaxLen=11)
         return f"{dt.day:02d}-{dt.strftime('%b').capitalize()}-{dt.year}"
 
-    # 1. Match Day, Month-word, Year: "10-Jun-1961/" or "10 Jun 1961"
+    # 1. Match Day, Month-word, Year: "15-Jan-1990/" or "15 Jan 1990"
     m_word = re.search(r"(\d{1,2})[^A-Za-z0-9]*([A-Za-z]{3,})[^A-Za-z0-9]*(\d{4})", value)
     if m_word:
         day, month_str, year = m_word.groups()

@@ -399,7 +399,7 @@ async function runItinerary() {
 
   // Build step progress UI
   const itStepLabels = {
-    1: "Tải dữ liệu booking",
+    1: "Tải dữ liệu chuyến đi",
     2: "Trích xuất nội dung",
     3: "AI viết lịch trình chi tiết",
     4: "Lưu kết quả",
@@ -471,7 +471,7 @@ async function runItinerary() {
     if (mode === "db") {
       payload.from_db = true;
     } else if (mode === "pdf") {
-      // Send extracted PDF text as combined booking text
+      // Send extracted PDF text
       payload.pdf_extracted_text = pdfExtractedText;
     } else {
       // Send uploaded HTML content directly
@@ -605,25 +605,12 @@ function syncCombinedPreviews() {
     combinedItineraryResultEl.srcdoc =
       itineraryResultEl?.srcdoc || "<p>Chưa có kết quả lịch trình.</p>";
   }
-  if (combinedFlightBookingResultEl) {
-    combinedFlightBookingResultEl.srcdoc =
-      flightBookingResultEl?.srcdoc || "<p>Chưa có kết quả booking máy bay.</p>";
-  }
-  if (combinedHotelBookingResultEl) {
-    if (hotelHtmls && hotelHtmls.length > 0) {
-      combinedHotelBookingResultEl.srcdoc = buildCombinedHotelsHtml(hotelHtmls);
-    } else {
-      combinedHotelBookingResultEl.srcdoc =
-        hotelBookingResultEl?.srcdoc || "<p>Chưa có kết quả booking khách sạn.</p>";
-    }
-  }
 }
 
 function setBookingMode(mode = "hotel") {
   const isFlight = mode === "flight";
   if (bookingHotelPageEl) bookingHotelPageEl.classList.toggle("hidden", isFlight);
   if (bookingFlightPageEl) bookingFlightPageEl.classList.toggle("hidden", !isFlight);
-  if (manualBookingOverrideSectionEl) manualBookingOverrideSectionEl.classList.toggle("hidden", isFlight);
 
   if (bookingModeHotelBtn) {
     bookingModeHotelBtn.style.background = isFlight ? "#64748b" : "#2563eb";
@@ -636,10 +623,6 @@ function setBookingMode(mode = "hotel") {
     // Reload trip data from server, then fill passenger info
     loadLatestTripInfo().then(() => prefillSerpPassengerInfo());
   }
-}
-
-function setBookingPart(part) {
-  setBookingMode(part === "flight" ? "flight" : "hotel");
 }
 
 function escapeHtml(text) {

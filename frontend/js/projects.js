@@ -43,7 +43,7 @@ projectSelectEl.addEventListener("change", async () => {
   try {
     await loadSteps();
     await loadLatestItinerary();
-    await loadLatestBooking();
+    await loadSavedSelection();
     await loadItineraryContext();
     await loadLatestTripInfo();
     await loadClassifierFiles();
@@ -60,7 +60,7 @@ btnNewProject.addEventListener("click", async () => {
     alert("Vui lòng chọn một hồ sơ ở dropdown. Nếu chưa có, tạo hồ sơ bằng cách thêm từ API hoặc dùng nút Đổi tên để đặt tên.");
     return;
   }
-  if (!confirm("Xóa toàn bộ dữ liệu hồ sơ này (phần tách, booking, lịch trình, thư…) để làm người mới? Bạn có thể bỏ file mới vào và làm lại từ đầu.")) return;
+  if (!confirm("Xóa toàn bộ dữ liệu hồ sơ này (phần tách, chuyến bay & khách sạn đã lưu, lịch trình, thư…) để làm người mới? Bạn có thể bỏ file mới vào và làm lại từ đầu.")) return;
   try {
     const res = await fetch(`/api/projects/${currentProjectId}/clear`, { method: "POST" });
     const data = await res.json();
@@ -70,7 +70,7 @@ btnNewProject.addEventListener("click", async () => {
     }
     await loadSteps();
     await loadLatestItinerary();
-    await loadLatestBooking();
+    await loadSavedSelection();
     await loadItineraryContext();
     await loadLatestTripInfo();
     await loadClassifierFiles();
@@ -118,7 +118,7 @@ btnCreateProject.addEventListener("click", async () => {
     try {
       await loadSteps();
       await loadLatestItinerary();
-      await loadLatestBooking();
+      await loadSavedSelection();
       await loadItineraryContext();
       await loadLatestTripInfo();
       await loadClassifierFiles();
